@@ -63,6 +63,16 @@ class DealerController extends Controller
             }
         }
 
+        if ($request->filled('mfi') && Schema::hasColumn('dealers', 'mfi')) {
+            $query->where('dealers.mfi', $request->input('mfi'));
+        }
+        if ($request->filled('area')) {
+            $query->where('dealers.area', $request->input('area'));
+        }
+        if ($request->filled('status')) {
+            $query->where('dealers.status', $request->input('status'));
+        }
+
         return \Yajra\DataTables\Facades\DataTables::eloquent($query)
             ->filter(function ($query) use ($request) {
                 $search = trim((string) $request->input('search.value', ''));
@@ -103,6 +113,7 @@ class DealerController extends Controller
             ->addColumn('sold', function ($dealer) { return '<span class="dealer-metric is-sold">' . number_format($dealer->sold_qty ?: 0) . '</span>'; })
             ->addColumn('address', function ($dealer) { return '<div class="dealer-muted">' . e(strtoupper($dealer->address ?: '-')) . '</div>'; })
             ->addColumn('area', function ($dealer) { return '<div class="dealer-muted">' . e(strtoupper($dealer->area ?: '-')) . '</div>'; })
+            ->addColumn('date_entry', function ($dealer) { return $dealer->created_at ? $dealer->created_at->format('M d, Y') : '-'; })
             ->addColumn('status_badge', function ($dealer) { return '<span class="dealer-status ' . ($dealer->status === 'Active' ? 'is-active' : 'is-inactive') . '">' . e($dealer->status) . '</span>'; })
             ->rawColumns(['reference', 'name', 'stock', 'sold', 'address', 'area', 'status_badge'])
             ->toJson();
@@ -461,6 +472,7 @@ class DealerController extends Controller
             'spo' => $dealerType === 'Project' ? 'required|string|max:255' : 'nullable',
             'center' => $dealerType === 'Project' ? 'required|string|max:255' : 'nullable',
             'mfi' => 'required|string|max:100|exists:dms.mfis,name',
+            'status' => 'required|in:Active,Inactive',
         ]);
 
         $fullName = trim(collect([
@@ -470,7 +482,10 @@ class DealerController extends Controller
         ])->filter()->implode(' '));
 
         if ($dealer->user_id) {
-            $userUpdate = ['name' => $fullName ?: $request->name];
+            $userUpdate = [
+                'name' => $fullName ?: $request->name,
+                'status' => $request->status,
+            ];
 
             foreach (['first_name', 'middle_name', 'last_name'] as $column) {
                 if (Schema::hasColumn('users', $column)) {
@@ -487,6 +502,7 @@ class DealerController extends Controller
         $dealer->street_address = $request->street_address;
         $dealer->store_name = $request->store_name;
         $dealer->store_type = $request->store_type;
+        $dealer->status = $request->status;
         if ($isAdmin && strcasecmp($existingDealerType, $dealerType) !== 0) {
             $dealer->dealer_reference = $this->nextDealerReference($dealerType);
         }

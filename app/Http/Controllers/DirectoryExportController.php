@@ -35,9 +35,23 @@ class DirectoryExportController extends Controller
             }
         }
 
+        if ($request->filled('mfi') && Schema::hasColumn('dealers', 'mfi')) {
+            $query->where('dealers.mfi', $request->input('mfi'));
+        }
+        if ($request->filled('area')) {
+            $query->where('dealers.area', $request->input('area'));
+        }
+        if (in_array($request->input('status'), ['Active', 'Inactive'], true)) {
+            $query->where('dealers.status', $request->input('status'));
+        }
+
         if ($search !== '') {
             $query->where(function ($builder) use ($search) {
-                foreach (['dealers.dealer_reference', 'dealers.name', 'dealers.store_name', 'dealers.store_type', 'dealers.number', 'dealers.address', 'dealers.area', 'dealers.status'] as $index => $column) {
+                $searchableColumns = ['dealers.dealer_reference', 'dealers.name', 'dealers.store_name', 'dealers.store_type', 'dealers.number', 'dealers.address', 'dealers.area', 'dealers.status'];
+                if (Schema::hasColumn('dealers', 'mfi')) {
+                    $searchableColumns[] = 'dealers.mfi';
+                }
+                foreach ($searchableColumns as $index => $column) {
                     $index === 0 ? $builder->where($column, 'like', '%' . $search . '%') : $builder->orWhere($column, 'like', '%' . $search . '%');
                 }
             });
@@ -66,9 +80,19 @@ class DirectoryExportController extends Controller
             ->leftJoinSub($sales, 'mega_sales_totals', function ($join) { $join->on('mega_sales_totals.dealer_id', '=', 'mega_dealers.user_id'); })
             ->select('mega_dealers.*', 'mega_order_totals.stock_qty', 'mega_sales_totals.sold_qty');
 
+        if ($request->filled('mfi')) {
+            $query->where('mega_dealers.mfi', $request->input('mfi'));
+        }
+        if ($request->filled('area')) {
+            $query->where('mega_dealers.area', $request->input('area'));
+        }
+        if (in_array($request->input('status'), ['Active', 'Inactive'], true)) {
+            $query->where('mega_dealers.status', $request->input('status'));
+        }
+
         if ($search !== '') {
             $query->where(function ($builder) use ($search) {
-                foreach (['mega_dealers.partner_code', 'mega_dealers.name', 'mega_dealers.store_name', 'mega_dealers.number', 'mega_dealers.area', 'mega_dealers.status'] as $index => $column) {
+                foreach (['mega_dealers.partner_code', 'mega_dealers.name', 'mega_dealers.store_name', 'mega_dealers.number', 'mega_dealers.area', 'mega_dealers.status', 'mega_dealers.mfi'] as $index => $column) {
                     $index === 0 ? $builder->where($column, 'like', '%' . $search . '%') : $builder->orWhere($column, 'like', '%' . $search . '%');
                 }
             });
