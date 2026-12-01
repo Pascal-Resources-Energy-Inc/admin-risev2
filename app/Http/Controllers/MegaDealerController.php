@@ -52,6 +52,16 @@ class MegaDealerController extends Controller
             })
             ->select('mega_dealers.*', 'mega_stock.stock_qty', 'mega_sales.sold_qty');
 
+        if ($request->filled('mfi')) {
+            $query->where('mega_dealers.mfi', $request->input('mfi'));
+        }
+        if ($request->filled('area')) {
+            $query->where('mega_dealers.area', $request->input('area'));
+        }
+        if ($request->filled('status')) {
+            $query->where('mega_dealers.status', $request->input('status'));
+        }
+
         return DataTables::eloquent($query)
             ->addColumn('partner_code_display', function ($row) {
                 return '<span class="dealer-ref">' . e($row->partner_code) . '</span>';
@@ -64,6 +74,7 @@ class MegaDealerController extends Controller
             ->addColumn('stock_display', function ($row) { return number_format($row->stock_qty ?: 0); })
             ->addColumn('sold_display', function ($row) { return number_format($row->sold_qty ?: 0); })
             ->addColumn('territory', function ($row) { return e(strtoupper($row->area ?: '-')); })
+            ->addColumn('date_entry', function ($row) { return $row->created_at ? $row->created_at->format('M d, Y') : '-'; })
             ->addColumn('status_display', function ($row) {
                 $active = $row->status === 'Active';
                 return '<span class="dealer-status ' . ($active ? 'active' : 'inactive') . '">' . e($row->status ?: 'Inactive') . '</span>';
@@ -204,17 +215,25 @@ class MegaDealerController extends Controller
 
         DB::transaction(function () use ($request, $megaDealer, $name) {
             if ($megaDealer->user_id) {
-                User::whereKey($megaDealer->user_id)->update(['name' => $name, 'email' => $request->email_address]);
+                User::whereKey($megaDealer->user_id)->update([
+                    'name' => $name,
+                    'email' => $request->email_address,
+                    'status' => $request->status,
+                ]);
             } else {
                 $user = User::create([
                     'name' => $name,
                     'email' => $request->email_address,
                     'role' => 'Mega Dealer',
+                    'status' => $request->status,
                     'password' => bcrypt('12345678'),
                 ]);
                 $megaDealer->user_id = $user->id;
             }
-            $megaDealer->update($this->payload($request, $name) + ['status' => $request->status]);
+            $megaDealer->update($this->payload($request, $name) + [
+                'status' => $request->status,
+                'user_id' => $megaDealer->user_id,
+            ]);
         });
 
         Alert::success('Success', 'Mega Dealer updated successfully.')->persistent('Dismiss');

@@ -319,9 +319,105 @@
         padding: 4px 8px;
     }
 
+    .dealer-filter-panel {
+        margin: 16px 18px 0;
+        padding: 15px 16px;
+        border: 1px solid #e3ebf3;
+        border-radius: 12px;
+        background: linear-gradient(135deg, #f8fbfe, #f3f8fc);
+    }
+
+    .dealer-filter-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-bottom: 13px;
+    }
+
+    .dealer-filter-title {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: #18314f;
+    }
+
+    .dealer-filter-title-icon {
+        display: inline-grid;
+        width: 34px;
+        height: 34px;
+        place-items: center;
+        border-radius: 10px;
+        color: #087ea6;
+        background: #e2f4fa;
+        font-size: 17px;
+    }
+
+    .dealer-filter-title strong,
+    .dealer-filter-title small {
+        display: block;
+    }
+
+    .dealer-filter-title strong {
+        font-size: 13px;
+        line-height: 1.25;
+    }
+
+    .dealer-filter-title small {
+        margin-top: 2px;
+        color: #718198;
+        font-size: 11px;
+    }
+
+    .dealer-filter-grid {
+        display: grid;
+        grid-template-columns: minmax(150px, 1.1fr) minmax(190px, 1.5fr) minmax(130px, .8fr) auto;
+        align-items: end;
+        gap: 10px;
+    }
+
+    .dealer-filter-field {
+        min-width: 0;
+        margin: 0;
+        color: #52657b;
+        font-size: 11px;
+        font-weight: 750;
+    }
+
+    .dealer-filter-field select {
+        width: 100%;
+        min-height: 40px;
+        margin-top: 5px;
+        border-color: #d8e3ed;
+        border-radius: 8px;
+        color: #273c53;
+        font-size: 12px;
+    }
+
+    .dealer-filter-field select:focus {
+        border-color: #63acd0;
+        box-shadow: 0 0 0 3px rgba(66, 160, 199, .12);
+    }
+
+    .dealer-filter-clear {
+        min-height: 40px;
+        border-radius: 8px;
+        white-space: nowrap;
+    }
+
     table.dataTable {
         margin-top: 0 !important;
         margin-bottom: 0 !important;
+    }
+
+    @media (max-width: 767px) {
+        .dealer-filter-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .dealer-filter-clear {
+            width: 100%;
+        }
     }
 
     @media (max-width: 575px) {
@@ -336,6 +432,29 @@
 
         .dealer-stat-value {
             font-size: 26px;
+        }
+
+        .dealer-filter-panel {
+            margin: 12px 10px 0;
+            padding: 13px;
+        }
+
+        .dealer-filter-heading {
+            align-items: flex-start;
+            flex-wrap: wrap;
+        }
+
+        .dealer-filter-heading .dealer-filter-clear {
+            padding: 6px 9px;
+            font-size: 11px;
+        }
+
+        .dealer-filter-grid {
+            grid-template-columns: 1fr;
+        }
+
+        #dealerTable {
+            min-width: 1150px;
         }
     }
 </style>
@@ -433,6 +552,42 @@
                     </div>
                 </div>
                 <div class="card-body">
+                    @if(auth()->user()->role == 'Admin')
+                        <div class="dealer-filter-panel">
+                            <div class="dealer-filter-heading">
+                                <div class="dealer-filter-title">
+                                    <span class="dealer-filter-title-icon"><i class="ti ti-adjustments-horizontal"></i></span>
+                                    <span><strong>Refine dealer list</strong><small>Filters update the table immediately.</small></span>
+                                </div>
+                                <button type="button" id="clearDealerFilters" class="btn btn-sm btn-outline-secondary dealer-filter-clear"><i class="ti ti-refresh"></i> Clear filters</button>
+                            </div>
+                            <div class="dealer-filter-grid">
+                                <label class="dealer-filter-field" for="dealerMfiFilter">MFI
+                                <select id="dealerMfiFilter" class="form-select">
+                                    <option value="">All MFIs</option>
+                                    @foreach($mfis as $mfi)
+                                        <option value="{{ $mfi }}">{{ $mfi }}</option>
+                                    @endforeach
+                                </select>
+                                </label>
+                                <label class="dealer-filter-field" for="dealerAreaFilter">Sales territory
+                                <select id="dealerAreaFilter" class="form-select">
+                                    <option value="">All territories</option>
+                                    @foreach($areas as $area)
+                                        <option value="{{ $area->name }}">{{ $area->name }}</option>
+                                    @endforeach
+                                </select>
+                                </label>
+                                <label class="dealer-filter-field" for="dealerStatusFilter">Status
+                                <select id="dealerStatusFilter" class="form-select">
+                                    <option value="">All statuses</option>
+                                    <option value="Active">Active</option>
+                                    <option value="Inactive">Inactive</option>
+                                </select>
+                                </label>
+                            </div>
+                        </div>
+                    @endif
                     <div class="table-responsive">
                         @if(auth()->user()->role == 'Admin')
                             <table id="dealerTable" class="table dealer-table transaction-table" style="width:100%">
@@ -441,6 +596,7 @@
                                         <th>{{ $dealerSingularTitle }} Reference</th>
                                         {{-- <th>Dealer Type</th> --}}
                                         <th>{{ $dealerSingularTitle }} Name</th>
+                                        <th>MFI</th>
                                         <th>Store Name</th>
                                         <th>Store Type</th>
                                         <th>Number</th>
@@ -448,6 +604,7 @@
                                         <th>Qty Sold</th>
                                         <th>Address</th>
                                         <th>Sales Territory</th>
+                                        <th>Date Entry</th>
                                         <th>Status</th>
                                     </tr>
                                 </thead>
@@ -462,6 +619,7 @@
                                             </span>
                                         </td> --}}
                                         <td scope="col"><a href='view-dealer/{{$dealer->id}}' class="dealer-link">{{ strtoupper($dealer->name)}} </a></td>
+                                        <td scope="col">{{ strtoupper($dealer->mfi ?? '-') }}</td>
                                         <td scope="col">{{ strtoupper($dealer->store_name ?? '-')}}</td>
                                         <td scope="col">{{ strtoupper($dealer->store_type ?? '-')}}</td>
                                         <td scope="col">{{ strtoupper($dealer->number)}}</td>
@@ -469,6 +627,7 @@
                                         <td scope="col"><span class="dealer-metric is-sold">{{ number_format(($dealer->sales)->sum('qty')) }}</span></td>
                                         <td scope="col"><div class="dealer-muted">{{ strtoupper($dealer->address ?? '-') }}</div></td>
                                         <td scope="col"><div class="dealer-muted">{{ strtoupper($dealer->area ?? '-') }}</div></td>
+                                        <td>{{ $dealer->created_at ? $dealer->created_at->format('M d, Y') : '-' }}</td>
                                         <td>
                                             @if($dealer->status == 'Active')
                                                 <span class="dealer-status is-active">Active</span>
@@ -487,6 +646,7 @@
                                         <th rowspan="2">{{ $dealerSingularTitle }} Ref</th>
                                         {{-- <th rowspan="2">Dealer Type</th> --}}
                                         <th rowspan="2">{{ $dealerSingularTitle }} Name</th>
+                                        <th rowspan="2">MFI</th>
                                         <th rowspan="2">Store</th>
                                         <th rowspan="2">Type</th>
                                         <th rowspan="2">Number</th>
@@ -497,6 +657,7 @@
 
                                         <th rowspan="2">Address</th>
                                         <th rowspan="2">Sales Territory</th>
+                                        <th rowspan="2">Date Entry</th>
                                         <th rowspan="2">Status</th>
                                     </tr>
                                     <tr>
@@ -524,6 +685,7 @@
                                                 {{ $dealer->name }}
                                             </a>
                                         </td>
+                                        <td>{{ strtoupper($dealer->mfi ?? '-') }}</td>
 
                                         <td>{{ strtoupper($dealer->store_name ?? '-') }}</td>
                                         <td>{{ strtoupper($dealer->store_type ?? '-') }}</td>
@@ -554,6 +716,7 @@
 
                                         <td><div class="dealer-muted">{{ strtoupper($dealer->address ?? '-') }}</div></td>
                                         <td><div class="dealer-muted">{{ strtoupper($dealer->area ?? '-') }}</div></td>
+                                        <td>{{ $dealer->created_at ? $dealer->created_at->format('M d, Y') : '-' }}</td>
 
                                         <td>
                                             @if($dealer->status == 'Active')
@@ -591,13 +754,18 @@
                 serverSide: true,
                 pageLength: 25,
                 autoWidth: false,
-                ajax: { url: "{{ route('dealers.data') }}", data: function (data) { data.dealer_type = activeDealerType; } },
+                ajax: { url: "{{ route('dealers.data') }}", data: function (data) {
+                    data.dealer_type = activeDealerType;
+                    data.mfi = $('#dealerMfiFilter').val() || '';
+                    data.area = $('#dealerAreaFilter').val() || '';
+                    data.status = $('#dealerStatusFilter').val() || '';
+                } },
                 columns: [
                     { data: 'reference', name: 'dealer_reference' }, { data: 'name', name: 'name' },
-                    { data: 'store_name', name: 'store_name' }, { data: 'store_type', name: 'store_type' },
+                    { data: 'mfi', name: 'mfi' }, { data: 'store_name', name: 'store_name' }, { data: 'store_type', name: 'store_type' },
                     { data: 'number', name: 'number' }, { data: 'stock', orderable: false, searchable: false },
                     { data: 'sold', orderable: false, searchable: false }, { data: 'address', name: 'address' },
-                    { data: 'area', name: 'area' }, { data: 'status_badge', name: 'status' }
+                    { data: 'area', name: 'area' }, { data: 'date_entry', name: 'dealers.created_at' }, { data: 'status_badge', name: 'status' }
                 ],
                 language: { search: 'Search dealers:', lengthMenu: 'Show _MENU_ records', emptyTable: 'No dealers found.', processing: 'Loading dealers…' }
             });
@@ -610,11 +778,22 @@
                 $('#dealerTableCount').text(count.toLocaleString() + ' record' + (count === 1 ? '' : 's') + ' listed');
                 dealerTable.ajax.reload();
             });
+            $('#dealerMfiFilter, #dealerAreaFilter, #dealerStatusFilter').on('change', function () {
+                dealerTable.ajax.reload();
+            });
+            $('#clearDealerFilters').on('click', function () {
+                $('#dealerMfiFilter, #dealerAreaFilter, #dealerStatusFilter').val('');
+                dealerTable.ajax.reload();
+            });
             $('#dealerExportLink').on('click', function () {
                 const url = new URL(this.href, window.location.origin);
                 url.searchParams.set('dealer_type', activeDealerType);
                 const search = dealerTable.search().trim();
                 if (search) url.searchParams.set('search', search); else url.searchParams.delete('search');
+                ['mfi', 'area', 'status'].forEach(function (filter) {
+                    const value = $('#' + (filter === 'mfi' ? 'dealerMfiFilter' : filter === 'area' ? 'dealerAreaFilter' : 'dealerStatusFilter')).val();
+                    if (value) url.searchParams.set(filter, value); else url.searchParams.delete(filter);
+                });
                 this.href = url.toString();
             });
             initSelect2();

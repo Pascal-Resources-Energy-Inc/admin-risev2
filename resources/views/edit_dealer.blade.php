@@ -157,10 +157,16 @@
                             <label>Facebook</label>
                             <input type="text" name="facebook" placeholder="Enter Facebook" class="form-control" value="{{ old('facebook', $dealer->facebook) }}" data-uppercase>
                         </div>
+                        <div class="col-md-6 mb-2">
+                            <label for="editDealerStatus">Status <span class="text-danger">*</span></label>
+                            <select id="editDealerStatus" name="status" class="form-control" required>
+                                <option value="Active" {{ old('status', $dealer->status) === 'Active' ? 'selected' : '' }}>Active</option>
+                                <option value="Inactive" {{ old('status', $dealer->status) === 'Inactive' ? 'selected' : '' }}>Inactive</option>
+                            </select>
+                        </div>
                         @if($isMegaDealer)
                             <div class="col-md-6 mb-2"><label>Mother's Full Name</label><input type="text" name="mothers_name" class="form-control" value="{{ old('mothers_name', $dealer->mothers_name) }}" required data-uppercase></div>
                             <div class="col-md-6 mb-2"><label>Birthdate</label><input type="date" name="birthdate" class="form-control" value="{{ $editBirthdate }}" max="{{ date('Y-m-d') }}" required></div>
-                            <div class="col-md-6 mb-2"><label>Status</label><select name="status" class="form-control" required><option value="Active" {{ old('status', $dealer->status) === 'Active' ? 'selected' : '' }}>Active</option><option value="Inactive" {{ old('status', $dealer->status) === 'Inactive' ? 'selected' : '' }}>Inactive</option></select></div>
                         @endif
                         <div class="fs-6 fw-bold col-md-12 mb-3"><i class="bi bi-building-fill"></i> Business Information</div>
                         @php
