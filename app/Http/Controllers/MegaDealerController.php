@@ -69,6 +69,7 @@ class MegaDealerController extends Controller
             ->addColumn('name_display', function ($row) {
                 return '<a class="dealer-link" href="' . route('mega-dealers.show', $row->id) . '">' . e(strtoupper($row->name)) . '</a>';
             })
+            ->addColumn('center_display', function ($row) { return e(strtoupper($row->center ?: '-')); })
             ->editColumn('store_name', function ($row) { return e(strtoupper($row->store_name ?: '-')); })
             ->addColumn('contact', function ($row) { return e($row->number ?: '-'); })
             ->addColumn('stock_display', function ($row) { return number_format($row->stock_qty ?: 0); })

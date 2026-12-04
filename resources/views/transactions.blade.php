@@ -149,7 +149,7 @@
         <div class="transactions-head-actions">
             <a href="{{ route('transactions.export', request()->only('mfi', 'center')) }}" class="btn btn-outline-primary"><i class="bi bi-download"></i> Export CSV</a>
             @if(auth()->user()->role == "Admin")
-                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTransactionModalAdmin"><i class="bi bi-plus-lg"></i> Search Name</button>
+                <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addTransactionModalAdmin"><i class="bi bi-plus-lg"></i> Add Transaction</button>
                 <button type="button" class="btn btn-danger btn-sm" id="deleteSelectedBtn" title="Delete Selected" style="display: none;"><i class="bi bi-trash"></i> Delete All</button>
             @else
                 <button type="button" class="btn btn-warning" data-bs-toggle="modal" data-bs-target="#qrScannerModal"><i class="bi bi-qr-code-scan"></i> Scan QR</button>
@@ -291,19 +291,6 @@
 <script src="https://cdn.datatables.net/1.13.8/js/jquery.dataTables.min.js"></script>
 <script src="https://cdn.datatables.net/1.13.8/js/dataTables.bootstrap5.min.js"></script>
 
-{{-- <script>
- $(document).ready(function() {
-  $('#customerSelect').select2({
-    dropdownParent: $('#addTransactionModal') // ✅ replace with your modal's ID
-  });
-  $('#customerSelect123').select2({
-    dropdownParent: $('#addTransactionModalAdmin') // ✅ replace with your modal's ID
-  });
-  $('#dealer').select2({
-    dropdownParent: $('#addTransactionModalAdmin') // ✅ replace with your modal's ID
-  });
-});
-</script> --}}
 <script>
 document.addEventListener('DOMContentLoaded', function () {
     const mfi = document.getElementById('transactionMfiFilter');
@@ -357,24 +344,6 @@ $(function() {
         $searchControl.find('input').attr({ placeholder: 'Search visible rows', 'aria-label': 'Search visible transaction rows' });
     }
 });
-</script>
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    [
-      ['#customerSelect', 'Search Customer'],
-      ['#customerSelect123', 'Search Customer'],
-      ['#dealer', 'Search Dealer']
-    ].forEach(function (config) {
-      var element = document.querySelector(config[0]);
-      if (!element || element.tomselect || !window.TomSelect) return;
-
-      new TomSelect(element, {
-        create: false,
-        allowEmptyOption: true,
-        placeholder: config[1]
-      });
-    });
-  });
 </script>
 <script>
 $(document).ready(function() {
