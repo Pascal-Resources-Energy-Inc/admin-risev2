@@ -78,7 +78,7 @@
         </div>
         <div class="mega-table-wrap table-responsive">
             <table id="megaDealersTable" class="table table-hover mega-table w-100">
-                <thead><tr><th>Partner code</th><th>Mega Dealer</th><th>MFI</th><th>Business</th><th>Contact</th><th>Stock</th><th>Sold</th><th>Sales territory</th><th>Date Entry</th><th>Status</th><th>Actions</th></tr></thead>
+                <thead><tr><th>Partner code</th><th>Mega Dealer</th><th>MFI</th><th>Center</th><th>Business</th><th>Contact</th><th>Stock</th><th>Sold</th><th>Sales territory</th><th>Date Entry</th><th>Status</th><th>Actions</th></tr></thead>
             </table>
         </div>
     </section>
@@ -110,6 +110,7 @@ $(function () {
             {data: 'partner_code_display', name: 'partner_code'},
             {data: 'name_display', name: 'name'},
             {data: 'mfi', name: 'mfi'},
+            {data: 'center_display', name: 'mega_dealers.center'},
             {data: 'store_name', name: 'store_name'},
             {data: 'contact', name: 'number', orderable: false},
             {data: 'stock_display', name: 'stock_qty', orderable: false, searchable: false},

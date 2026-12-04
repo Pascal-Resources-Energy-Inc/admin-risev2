@@ -597,6 +597,7 @@
                                         {{-- <th>Dealer Type</th> --}}
                                         <th>{{ $dealerSingularTitle }} Name</th>
                                         <th>MFI</th>
+                                        <th>Center</th>
                                         <th>Store Name</th>
                                         <th>Store Type</th>
                                         <th>Number</th>
@@ -620,6 +621,7 @@
                                         </td> --}}
                                         <td scope="col"><a href='view-dealer/{{$dealer->id}}' class="dealer-link">{{ strtoupper($dealer->name)}} </a></td>
                                         <td scope="col">{{ strtoupper($dealer->mfi ?? '-') }}</td>
+                                        <td scope="col">{{ strtoupper($dealer->center ?? '-') }}</td>
                                         <td scope="col">{{ strtoupper($dealer->store_name ?? '-')}}</td>
                                         <td scope="col">{{ strtoupper($dealer->store_type ?? '-')}}</td>
                                         <td scope="col">{{ strtoupper($dealer->number)}}</td>
@@ -647,6 +649,7 @@
                                         {{-- <th rowspan="2">Dealer Type</th> --}}
                                         <th rowspan="2">{{ $dealerSingularTitle }} Name</th>
                                         <th rowspan="2">MFI</th>
+                                        <th rowspan="2">Center</th>
                                         <th rowspan="2">Store</th>
                                         <th rowspan="2">Type</th>
                                         <th rowspan="2">Number</th>
@@ -686,6 +689,7 @@
                                             </a>
                                         </td>
                                         <td>{{ strtoupper($dealer->mfi ?? '-') }}</td>
+                                        <td>{{ strtoupper($dealer->center ?? '-') }}</td>
 
                                         <td>{{ strtoupper($dealer->store_name ?? '-') }}</td>
                                         <td>{{ strtoupper($dealer->store_type ?? '-') }}</td>
@@ -762,7 +766,7 @@
                 } },
                 columns: [
                     { data: 'reference', name: 'dealer_reference' }, { data: 'name', name: 'name' },
-                    { data: 'mfi', name: 'mfi' }, { data: 'store_name', name: 'store_name' }, { data: 'store_type', name: 'store_type' },
+                    { data: 'mfi', name: 'mfi' }, { data: 'center', name: 'dealers.center' }, { data: 'store_name', name: 'store_name' }, { data: 'store_type', name: 'store_type' },
                     { data: 'number', name: 'number' }, { data: 'stock', orderable: false, searchable: false },
                     { data: 'sold', orderable: false, searchable: false }, { data: 'address', name: 'address' },
                     { data: 'area', name: 'area' }, { data: 'date_entry', name: 'dealers.created_at' }, { data: 'status_badge', name: 'status' }

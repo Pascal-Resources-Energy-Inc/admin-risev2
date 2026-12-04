@@ -106,6 +106,7 @@ class DealerController extends Controller
             }, false)
             ->addColumn('reference', function ($dealer) { return '<span class="dealer-ref">' . e(strtoupper($dealer->dealer_reference)) . '</span>'; })
             ->addColumn('name', function ($dealer) { return '<a href="' . route('dealer.view', $dealer->id) . '" class="dealer-link">' . e(strtoupper($dealer->name)) . '</a>'; })
+            ->editColumn('center', function ($dealer) { return e(strtoupper($dealer->center ?: '-')); })
             ->editColumn('store_name', function ($dealer) { return e(strtoupper($dealer->store_name ?: '-')); })
             ->editColumn('store_type', function ($dealer) { return e(strtoupper($dealer->store_type ?: '-')); })
             ->editColumn('number', function ($dealer) { return e($dealer->number ?: '-'); })
