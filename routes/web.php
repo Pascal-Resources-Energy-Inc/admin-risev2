@@ -162,6 +162,10 @@ Route::post('/customer/update/{id}', 'CustomerController@update')->name('custome
 Route::post('/change-avatar/{id}','CustomerController@changeAvatar')->name('changeAvatar');
 Route::post('/valid-id/{id}','CustomerController@uploadValidId')->name('uploadValidId');
 Route::post('/submit-contract/{id}','CustomerController@contractSign')->name('sign');
+Route::post('/customers/{id}/contract-attachments', 'CustomerController@uploadContractAttachments')->name('customers.contract-attachments.store');
+Route::post('/customers/{id}/contract-attachments/{attachmentId}/replace', 'CustomerController@replaceContractAttachment')->name('customers.contract-attachments.replace');
+Route::get('/customers/{id}/contract-attachments/{attachmentId}', 'CustomerController@downloadContractAttachment')->name('customers.contract-attachments.download');
+Route::get('/customers/{id}/contract-attachments/{attachmentId}/view', 'CustomerController@viewContractAttachment')->name('customers.contract-attachments.view');
 
 Route::get('/signature/{id}','CustomerController@sign');
 Route::get('/signature-dealer/{id}','DealerController@sign');

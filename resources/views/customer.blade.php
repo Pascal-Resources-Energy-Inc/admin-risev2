@@ -59,6 +59,35 @@
         border-radius: 50%;
         border: 4px solid #f1f3f5;
     }
+    .customer-contract-panel { border:1px solid #e3ebf2; border-radius:12px; box-shadow:0 4px 14px rgba(27,53,77,.05); }
+    .customer-detail-top-row { align-items:stretch; margin-bottom:16px; }
+    .customer-detail-top-row > [class*="col-"] { display:flex; }
+    .customer-detail-top-row .card { width:100%; }
+    .customer-contract-panel .card-body { padding:18px; }
+    .customer-contract-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .customer-contract-heading h5 { margin:0; color:#17324d; font-size:16px; font-weight:700; }
+    .customer-contract-heading p { margin:4px 0 0; color:#74869a; font-size:12px; }
+    .contract-status { flex:none; padding:5px 9px; border-radius:20px; background:#fff4df; color:#936000; font-size:11px; font-weight:700; }
+    .contract-status.is-signed { background:#e9f8ef; color:#16834c; }
+    .contract-actions { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:14px; }
+    .contract-actions .btn { min-height:36px; }
+    .contract-upload-form { display:inline-flex; gap:6px; margin:0; }
+    .contract-file-input { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); white-space:nowrap; }
+    .contract-file-hint,.contract-file-selection { display:block; margin-top:8px; color:#74869a; font-size:11px; overflow-wrap:anywhere; }
+    .contract-attachments { display:grid; gap:7px; margin-top:13px; }
+    .contract-attachment { display:flex; min-width:0; align-items:center; gap:9px; padding:8px 10px; border:1px solid #e5edf3; border-radius:8px; }
+    .contract-attachment-info { min-width:0; flex:1; }
+    .contract-attachment-info strong { display:block; overflow:hidden; color:#304a62; font-size:11px; text-overflow:ellipsis; white-space:nowrap; }
+    .contract-attachment-info small { color:#8593a2; font-size:10px; }
+    .contract-attachment-actions { display:flex; flex:0 0 auto; gap:5px; }
+    .contract-attachment-actions form { display:inline-flex; margin:0; }
+    @media(max-width:575.98px) {
+        .customer-contract-panel .card-body { padding:15px; }
+        .customer-contract-heading { align-items:flex-start; flex-wrap:wrap; }
+        .contract-actions { align-items:stretch; }
+        .contract-actions > button,.contract-upload-form { flex:1 1 100%; }
+        .contract-upload-form .btn { width:100%; }
+    }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.6/dist/signature_pad.umd.min.js"></script>
 <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
@@ -120,7 +149,7 @@
             </div>
         </div>
         <div class="col-md-8">
-            <div class='row'>
+            <div class="row customer-detail-top-row">
                 <div class="col-md-6">
                      <div class="card shadow-sm stretch">
                         @if($customer->valid_id)
@@ -151,32 +180,81 @@
                     </div>
                         </div>
                         <div class="col-md-6">
-                            @if($customer->signature)
-                        <div class="card shadow-sm stretch" >
-                            <div class="card-body text-center">
-                            <h6 class="card-title"><i class="mdi mdi-file-document-check-outline"></i> Signed Contract</h6>
+                            @php
+                                $hasContractAttachments = $customer->contractAttachments->isNotEmpty();
+                                $contractIsSigned = !empty($customer->signature) || $hasContractAttachments;
+                            @endphp
+                            <section class="card customer-contract-panel">
+                                <div class="card-body">
+                                    <div class="customer-contract-heading">
+                                        <div>
+                                            <h5><i class="bi bi-file-earmark-text me-2 text-info"></i>Contract Signing</h5>
+                                            <p>{{ $contractIsSigned ? 'Contract documents have been submitted.' : 'Sign the agreement and attach supporting files.' }}</p>
+                                        </div>
+                                        <span class="contract-status {{ $contractIsSigned ? 'is-signed' : '' }}">
+                                            {{ $contractIsSigned ? 'Signed' : 'Awaiting signature' }}
+                                        </span>
+                                    </div>
 
-                            @if($customer->signature)
-                            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#contractView">
-                            <i class="bi bi-file-text"></i> View Signed Contract
-                            </button>
-                            @else
-                            <p class="text-muted"><i class="mdi mdi-close-circle-outline"></i> No contract uploaded.</p>
-                            @endif
-                        </div>
-                    @else
+                                    <div class="contract-actions">
+                                        @if($customer->signature)
+                                            <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#contractView">
+                                                <i class="bi bi-file-text me-1"></i> View signed contract
+                                            </button>
+                                        @elseif($hasContractAttachments)
+                                            <button type="button" class="btn btn-primary btn-sm" disabled aria-disabled="true" title="Signing is disabled because contract attachments are already uploaded.">
+                                                <i class="bi bi-pencil-square me-1"></i> Sign contract
+                                            </button>
+                                        @else
+                                            <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#contractModal">
+                                                <i class="bi bi-pencil-square me-1"></i> Sign contract
+                                            </button>
+                                        @endif
+                                        <form class="contract-upload-form" id="contractAttachmentForm" action="{{ route('customers.contract-attachments.store', $customer->id) }}" method="POST" enctype="multipart/form-data">
+                                            @csrf
+                                            <input class="contract-file-input" type="file" id="contractAttachments" name="attachments[]" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" multiple required {{ $contractIsSigned ? 'disabled' : '' }}>
+                                            <button type="button" class="btn btn-outline-primary btn-sm" id="contractUploadButton" @if($contractIsSigned) disabled aria-disabled="true" title="Uploads are disabled because this contract is signed." @endif>
+                                                <i class="bi bi-paperclip me-1"></i><span>Upload attachments</span>
+                                            </button>
+                                            <button type="button" class="btn btn-link btn-sm d-none" id="contractChangeFiles" {{ $contractIsSigned ? 'disabled' : '' }}>Change</button>
+                                        </form>
+                                    </div>
+                                    <small class="contract-file-hint">
+                                        {{ $contractIsSigned ? 'Uploads are disabled because this contract is marked signed.' : 'PDF, JPG, PNG, DOC, or DOCX. Up to 10 MB each.' }}
+                                    </small>
+                                    <small id="contractFileSelection" class="contract-file-selection" aria-live="polite"></small>
 
-                        <div class="card shadow-sm">
-                            <div class="card-body text-center">
-                            <h5 class="card-title"><i class="bi bi-file-earmark-text"></i> Contract Signing</h5>
-                            <p class="card-text">Review and sign the contract.</p>
-                            <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#contractModal">
-                                <i class="bi bi-pencil-square"></i> Sign Contract
-                            </button>
-                            </div>
+                                    @if($errors->has('attachments') || $errors->has('attachments.*') || $errors->has('attachment'))
+                                        <div class="alert alert-danger py-2 px-3 small mt-2" role="alert">
+                                            {{ $errors->first('attachments') ?: ($errors->first('attachments.*') ?: $errors->first('attachment')) }}
+                                        </div>
+                                    @endif
+
+                                    @if($hasContractAttachments)
+                                        <div class="contract-attachments" id="contract-attachments" aria-label="Uploaded contract attachments">
+                                            @foreach($customer->contractAttachments as $contractAttachment)
+                                                <div class="contract-attachment">
+                                                    <i class="bi bi-paperclip text-info" aria-hidden="true"></i>
+                                                    <span class="contract-attachment-info">
+                                                        <strong title="{{ $contractAttachment->original_name }}">{{ $contractAttachment->original_name }}</strong>
+                                                        <small>{{ number_format($contractAttachment->file_size / 1024, 0) }} KB | {{ $contractAttachment->created_at->format('M j, Y') }}</small>
+                                                    </span>
+                                                    <span class="contract-attachment-actions">
+                                                        <form action="{{ route('customers.contract-attachments.replace', [$customer->id, $contractAttachment->id]) }}" method="POST" enctype="multipart/form-data">
+                                                            @csrf
+                                                            <input class="contract-file-input contract-replace-input" type="file" id="replaceContractAttachment{{ $contractAttachment->id }}" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" required>
+                                                            <button class="btn btn-outline-secondary btn-sm contract-replace-button" type="button" data-input="replaceContractAttachment{{ $contractAttachment->id }}" title="Change attachment" aria-label="Change attachment {{ $contractAttachment->original_name }}">Change</button>
+                                                        </form>
+                                                        <a class="btn btn-outline-info btn-sm" href="{{ route('customers.contract-attachments.view', [$customer->id, $contractAttachment->id]) }}" target="_blank" rel="noopener" aria-label="View {{ $contractAttachment->original_name }}" title="View"><i class="bi bi-eye"></i></a>
+                                                        <a class="btn btn-outline-primary btn-sm" href="{{ route('customers.contract-attachments.download', [$customer->id, $contractAttachment->id]) }}" aria-label="Download {{ $contractAttachment->original_name }}" title="Download"><i class="bi bi-download"></i></a>
+                                                    </span>
+                                                </div>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                </div>
+                            </section>
                         </div>
-                    @endif
-                </div>
             </div>
             
             <div class="card">
@@ -237,6 +315,43 @@
 @endsection
 
 @section('javascript')
+<script>
+  (function () {
+    document.querySelectorAll('.contract-replace-button').forEach(function (button) {
+      var input = document.getElementById(button.getAttribute('data-input'));
+      var form = button.closest('form');
+      if (!input || !form) return;
+
+      button.addEventListener('click', function () { input.click(); });
+      input.addEventListener('change', function () {
+        if (input.files && input.files.length) form.submit();
+      });
+    });
+
+    var input = document.getElementById('contractAttachments');
+    var output = document.getElementById('contractFileSelection');
+    var form = document.getElementById('contractAttachmentForm');
+    var uploadButton = document.getElementById('contractUploadButton');
+    var changeButton = document.getElementById('contractChangeFiles');
+    if (!input || !output || !form || !uploadButton || !changeButton) return;
+
+    uploadButton.addEventListener('click', function () {
+      if (input.files && input.files.length) {
+        form.submit();
+      } else {
+        input.click();
+      }
+    });
+    changeButton.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      if (!files.length) return;
+      output.textContent = files.length + ' selected: ' + files.map(function (file) { return file.name; }).join(', ');
+      uploadButton.innerHTML = '<i class="bi bi-upload me-1"></i><span>Upload ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '</span>';
+      changeButton.classList.remove('d-none');
+    });
+  })();
+</script>
 <script>
   const canvas = document.getElementById('signatureCanvas');
   const ctx = canvas.getContext('2d');

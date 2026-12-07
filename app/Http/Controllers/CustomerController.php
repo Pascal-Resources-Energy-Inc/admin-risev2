@@ -6,12 +6,14 @@ use App\User;
 use App\TransactionDetail;
 use Illuminate\Http\Request;
 use App\Client;
+use App\ClientContractAttachment;
 use App\Center;
 use App\DmsArea;
 use App\DmsAreaGeographicCoverage;
 use RealRashid\SweetAlert\Facades\Alert;
 use GuzzleHttp\Client as GuzzleClient;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 
 class CustomerController extends Controller
@@ -102,7 +104,7 @@ class CustomerController extends Controller
     public function view(Request $request,$id)
     {
         $transactions = TransactionDetail::where('client_id',$id)->orderBy('id','desc')->get();
-        $customer = Client::with(['user', 'serial'])->findOrfail($id);
+        $customer = Client::with(['user', 'serial', 'contractAttachments'])->findOrfail($id);
         $centers = Center::get();
         $areas = $this->salesTerritoryOptions();
         $mfis = $this->mfiOptions();
@@ -404,6 +406,117 @@ class CustomerController extends Controller
 
         Alert::success('Successfully Uploaded')->persistent('Dismiss');
        return redirect()->to('view-client/' . $customer->id);
+    }
+
+    public function uploadContractAttachments(Request $request, $id)
+    {
+        $request->validate([
+            'attachments' => 'required|array|max:10',
+            'attachments.*' => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:10240',
+        ]);
+
+        $customer = Client::findOrFail($id);
+        if (!empty($customer->signature) || $customer->contractAttachments()->exists()) {
+            return redirect()->to('view-client/' . $customer->id)->withErrors([
+                'attachments' => 'Attachments cannot be added after the contract is marked signed.',
+            ]);
+        }
+
+        $directory = 'uploads/customer-contract-attachments';
+        $absoluteDirectory = public_path($directory);
+        if (!File::isDirectory($absoluteDirectory)) {
+            File::makeDirectory($absoluteDirectory, 0755, true);
+        }
+
+        foreach ($request->file('attachments', []) as $file) {
+            $originalName = basename($file->getClientOriginalName());
+            $extension = strtolower($file->getClientOriginalExtension());
+            $mimeType = $file->getClientMimeType();
+            $fileSize = (int) $file->getSize();
+            $storedName = str_random(40) . ($extension ? '.' . $extension : '');
+            $file->move($absoluteDirectory, $storedName);
+
+            $customer->contractAttachments()->create([
+                'original_name' => $originalName,
+                'file_path' => $directory . '/' . $storedName,
+                'mime_type' => $mimeType,
+                'file_size' => $fileSize,
+                'uploaded_by' => auth()->id(),
+            ]);
+        }
+
+        Alert::success('Uploaded', 'Contract attachments uploaded successfully.')->persistent('Dismiss');
+        return redirect()->to('view-client/' . $customer->id);
+    }
+
+    public function downloadContractAttachment($id, $attachmentId)
+    {
+        $attachment = ClientContractAttachment::where('client_id', $id)->findOrFail($attachmentId);
+        $path = public_path($attachment->file_path);
+        abort_unless(is_file($path), 404);
+
+        return response()->download($path, $attachment->original_name);
+    }
+
+    public function replaceContractAttachment(Request $request, $id, $attachmentId)
+    {
+        $request->validate([
+            'attachment' => 'required|file|mimes:pdf,jpg,jpeg,png,doc,docx|max:10240',
+        ]);
+
+        $customer = Client::findOrFail($id);
+        $attachment = $customer->contractAttachments()->findOrFail($attachmentId);
+        $file = $request->file('attachment');
+        $directory = 'uploads/customer-contract-attachments';
+        $absoluteDirectory = public_path($directory);
+
+        if (!File::isDirectory($absoluteDirectory)) {
+            File::makeDirectory($absoluteDirectory, 0755, true);
+        }
+
+        $originalName = basename($file->getClientOriginalName());
+        $extension = strtolower($file->getClientOriginalExtension());
+        $mimeType = $file->getClientMimeType();
+        $fileSize = (int) $file->getSize();
+        $storedName = str_random(40) . ($extension ? '.' . $extension : '');
+        $file->move($absoluteDirectory, $storedName);
+
+        $oldPath = public_path($attachment->file_path);
+        $attachment->update([
+            'original_name' => $originalName,
+            'file_path' => $directory . '/' . $storedName,
+            'mime_type' => $mimeType,
+            'file_size' => $fileSize,
+            'uploaded_by' => auth()->id(),
+        ]);
+
+        $resolvedDirectory = realpath($absoluteDirectory);
+        $resolvedOldPath = realpath($oldPath);
+        if ($resolvedDirectory && $resolvedOldPath && strpos($resolvedOldPath, $resolvedDirectory . DIRECTORY_SEPARATOR) === 0) {
+            File::delete($resolvedOldPath);
+        }
+
+        Alert::success('Updated', 'Contract attachment replaced successfully.')->persistent('Dismiss');
+        return redirect()->to('view-client/' . $customer->id);
+    }
+
+    public function viewContractAttachment($id, $attachmentId)
+    {
+        $attachment = ClientContractAttachment::where('client_id', $id)->findOrFail($attachmentId);
+        $path = public_path($attachment->file_path);
+        abort_unless(is_file($path), 404);
+
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if (!in_array($extension, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+            return response()->download($path, $attachment->original_name);
+        }
+
+        $headers = [
+            'Content-Type' => mime_content_type($path) ?: 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+        ];
+
+        return response()->file($path, $headers);
     }
 
   public function getUser($id)
