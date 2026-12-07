@@ -212,7 +212,7 @@ class DealerStockRequestController extends Controller
                 return 'The dealer already has this item in stock. Approval is blocked.';
             }
 
-            $last = OrderDetail::lockForUpdate()->latest('id')->first();
+            $last = OrderDetail::withoutGlobalScope('assigned_mfis')->lockForUpdate()->latest('id')->first();
             $order = new OrderDetail;
             if (Schema::hasColumn('order_details', 'product_id')) $order->product_id = $product->id;
             $order->item = $product->product_name;

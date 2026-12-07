@@ -40,7 +40,7 @@ class CustomerController extends Controller
 
     public function datatable(Request $request)
     {
-        $pointTotals = DB::table('transaction_details')
+        $pointTotals = \App\TransactionDetail::query()
             ->select('client_id', DB::raw('COALESCE(SUM(points_client), 0) as total_points'))
             ->whereNotNull('client_id')
             ->groupBy('client_id');
@@ -187,6 +187,7 @@ class CustomerController extends Controller
             'area' => 'required|string|max:255',
             'mfi' => 'required|string|max:100|exists:dms.mfis,name',
         ]);
+        abort_unless(\App\Support\MfiAccess::allows($request->mfi), 403, 'You do not have access to this MFI.');
 
         $fullName = trim(collect([
             $request->first_name,
@@ -206,7 +207,7 @@ class CustomerController extends Controller
         $user->save();
 
         // Generate Client Reference
-        $latestClient = Client::orderBy('id', 'desc')->first();
+        $latestClient = Client::withoutGlobalScope('assigned_mfis')->orderBy('id', 'desc')->first();
 
         if ($latestClient && $latestClient->client_reference) {
             $number = intval(substr($latestClient->client_reference, 3)) + 1;
@@ -259,6 +260,7 @@ class CustomerController extends Controller
             'area' => 'required|string|max:255',
             'mfi' => 'required|string|max:100|exists:dms.mfis,name',
         ]);
+        abort_unless(\App\Support\MfiAccess::allows($request->mfi), 403, 'You do not have access to this MFI.');
 
         $customer = Client::findOrFail($id);
 
@@ -542,7 +544,7 @@ class CustomerController extends Controller
             return collect();
         }
 
-        return DB::connection('dms')->table('mfis')
+        return \App\Support\MfiAccess::options(DB::connection('dms')->table('mfis'))
             ->whereNotNull('name')
             ->orderBy('name')
             ->pluck('name');

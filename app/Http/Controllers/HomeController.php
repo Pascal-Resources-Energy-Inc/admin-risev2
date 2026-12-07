@@ -673,7 +673,7 @@ class HomeController extends Controller
         $selectedMonth = $month ? (int) $month : null;
         $periodStart = Carbon::create($selectedYear, $selectedMonth ?: 1, 1)->startOfDay();
         $groupColumn = $month ? 'DAY(created_at)' : 'MONTH(created_at)';
-        $refillRows = DB::table('transaction_details')
+        $refillRows = \App\TransactionDetail::query()
             ->selectRaw($groupColumn . ' as period_number, COALESCE(SUM(qty), 0) as refills')
             ->whereYear('created_at', $year)
             ->where('created_at', '<=', $now)
@@ -686,7 +686,7 @@ class HomeController extends Controller
             ->get()
             ->keyBy('period_number');
 
-        $beneficiaryRows = DB::table('clients')
+        $beneficiaryRows = \App\Client::query()
             ->selectRaw($groupColumn . ' as period_number, COUNT(*) as beneficiaries')
             ->whereYear('created_at', $year)
             ->where('created_at', '<=', $now)
@@ -714,7 +714,7 @@ class HomeController extends Controller
             $periodNumbers = range(1, $lastPeriod);
         }
 
-        $runningBeneficiaries = DB::table('clients')
+        $runningBeneficiaries = \App\Client::query()
             ->whereNotNull('created_at')
             ->where('created_at', '<', $periodStart)
             ->count();
@@ -753,7 +753,7 @@ class HomeController extends Controller
     {
         $year = (int) $year;
         
-        $sales = DB::table('transaction_details')
+        $sales = \App\TransactionDetail::query()
             ->selectRaw('MONTH(created_at) as month_number, MONTHNAME(created_at) as month_name, SUM(qty) as total_qty')
             ->whereYear('created_at', $year)
             ->whereNotNull('created_at')
@@ -787,7 +787,7 @@ class HomeController extends Controller
         
         $daysInMonth = Carbon::create($year, $month, 1)->daysInMonth;
         
-        $sales = DB::table('transaction_details')
+        $sales = \App\TransactionDetail::query()
             ->selectRaw('DAY(created_at) as day_number, SUM(qty) as total_qty')
             ->whereYear('created_at', $year)
             ->whereMonth('created_at', $month)
@@ -817,7 +817,7 @@ class HomeController extends Controller
 
     private function getAvailableYears()
     {
-        $years = DB::table('transaction_details')
+        $years = \App\TransactionDetail::query()
             ->selectRaw('DISTINCT YEAR(created_at) as year')
             ->whereNotNull('created_at')
             ->orderBy('year', 'desc')
@@ -833,7 +833,7 @@ class HomeController extends Controller
 
     private function getAvailableMonths($year)
     {
-        $months = DB::table('transaction_details')
+        $months = \App\TransactionDetail::query()
             ->selectRaw('DISTINCT MONTH(created_at) as month_number, MONTHNAME(created_at) as month_name')
             ->whereYear('created_at', $year)
             ->whereNotNull('created_at')

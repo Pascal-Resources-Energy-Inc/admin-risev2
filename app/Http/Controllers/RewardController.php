@@ -15,19 +15,24 @@ class RewardController extends Controller
 {
     public function index()
     {
-        $users = User::with(['dealer', 'client'])->get();
+        $usersQuery = User::with(['dealer', 'client']);
+        if (($assignments = \App\Support\MfiAccess::assignments()) !== null) {
+            \App\Support\MfiAccess::constrainUser($usersQuery, 'users.id', $assignments);
+        }
+        $users = $usersQuery->get();
         
         $rewards = Reward::orderBy('created_at', 'desc')->get();
         
         foreach ($rewards as $reward) {
             $reward->claims_count = RedeemedHistory::where('reward_id', $reward->id)->count();
+            $globalClaimsCount = RedeemedHistory::withoutGlobalScope('assigned_mfis')->where('reward_id', $reward->id)->count();
             
             $reward->is_limit_reached = false;
             if ($reward->redemption_limit !== null && $reward->redemption_limit > 0) {
-                $reward->is_limit_reached = $reward->claims_count >= $reward->redemption_limit;
+                $reward->is_limit_reached = $globalClaimsCount >= $reward->redemption_limit;
             }
             
-            $reward->has_claims = $reward->claims_count > 0;
+            $reward->has_claims = $globalClaimsCount > 0;
         }
         
         $redeemhistory = RedeemedHistory::with(['user'])

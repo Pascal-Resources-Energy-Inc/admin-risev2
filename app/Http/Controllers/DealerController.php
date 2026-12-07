@@ -52,7 +52,7 @@ class DealerController extends Controller
         abort_unless(auth()->user() && auth()->user()->role === 'Admin', 403);
 
         $orders = DB::table('order_details')->select('dealer_id', DB::raw('COALESCE(SUM(qty), 0) as stock_qty'))->groupBy('dealer_id');
-        $sales = DB::table('transaction_details')->select('dealer_id', DB::raw('COALESCE(SUM(qty), 0) as sold_qty'))->groupBy('dealer_id');
+        $sales = \App\TransactionDetail::query()->select('dealer_id', DB::raw('COALESCE(SUM(qty), 0) as sold_qty'))->groupBy('dealer_id');
         $query = Dealer::query()->leftJoinSub($orders, 'dealer_order_totals', function ($join) { $join->on('dealer_order_totals.dealer_id', '=', 'dealers.user_id'); })->leftJoinSub($sales, 'dealer_sales_totals', function ($join) { $join->on('dealer_sales_totals.dealer_id', '=', 'dealers.user_id'); })->select('dealers.*', 'dealer_order_totals.stock_qty', 'dealer_sales_totals.sold_qty');
 
         if (Schema::hasColumn('dealers', 'dealer_type')) {
@@ -189,6 +189,7 @@ class DealerController extends Controller
             'center' => $dealerType === 'Project' ? 'required|string|max:255' : 'nullable',
             'mfi' => 'required|string|max:100|exists:dms.mfis,name',
         ]);
+        abort_unless(\App\Support\MfiAccess::allows($request->mfi), 403, 'You do not have access to this MFI.');
 
         if ($this->dealerDuplicateExists(
             $request->first_name,
@@ -323,7 +324,7 @@ class DealerController extends Controller
             return collect();
         }
 
-        return DB::connection('dms')->table('mfis')
+        return \App\Support\MfiAccess::options(DB::connection('dms')->table('mfis'))
             ->orderBy('name')
             ->pluck('name');
     }
@@ -475,6 +476,7 @@ class DealerController extends Controller
             'mfi' => 'required|string|max:100|exists:dms.mfis,name',
             'status' => 'required|in:Active,Inactive',
         ]);
+        abort_unless(\App\Support\MfiAccess::allows($request->mfi), 403, 'You do not have access to this MFI.');
 
         $fullName = trim(collect([
             $request->first_name,
@@ -543,7 +545,7 @@ class DealerController extends Controller
             $padding = 5;
         }
 
-        $latestSequence = Dealer::where('dealer_reference', 'like', $prefix . '%')
+        $latestSequence = Dealer::withoutGlobalScope('assigned_mfis')->where('dealer_reference', 'like', $prefix . '%')
             ->pluck('dealer_reference')
             ->map(function ($reference) use ($prefix) {
                 $suffix = substr(strtoupper(trim((string) $reference)), strlen($prefix));

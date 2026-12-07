@@ -25,6 +25,7 @@ class User extends Authenticatable implements Auditable
         'email_verified_at' => 'datetime',
         'read_notifications' => 'array',
         'module_access' => 'array',
+        'assigned_mfis' => 'array',
     ];
 
     public function hasModuleAccess($module)

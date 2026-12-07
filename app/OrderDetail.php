@@ -8,6 +8,7 @@ use OwenIt\Auditing\Contracts\Auditable;
 class OrderDetail extends Model implements Auditable
 {
     use \OwenIt\Auditing\Auditable;
+    use \App\Scopes\HasDealerMfiAccess;
     
     protected $fillable = [
         'transaction_id',

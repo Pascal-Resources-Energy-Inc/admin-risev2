@@ -48,7 +48,7 @@
         </div>
         @php
             $currentUser = auth()->user();
-            $canShowAddAdmin = $currentUser && $currentUser->role === 'Admin' && $currentUser->can_add === 'on';
+            $canShowAddAdmin = $currentUser && $currentUser->role === 'Admin' && $currentUser->can_add === 'on' && \App\Support\MfiAccess::assignments() === null;
         @endphp
         @if($canShowAddAdmin)
             <button type="button" class="users-add" data-bs-toggle="modal" data-bs-target="#new_users">
@@ -272,6 +272,10 @@
                         || moduleAccess[module] === true || moduleAccess[module] === 'on';
                     $(this).prop('checked', enabled);
                 });
+                const assignedMfis = Array.isArray(res.assigned_mfis) ? res.assigned_mfis : [];
+                $('.mfi-access-toggle').each(function () {
+                    $(this).prop('checked', assignedMfis.indexOf(this.value) !== -1);
+                });
 
                 $('#accessUserModal').modal('show');
             });
@@ -280,6 +284,8 @@
         $('#selectAllModules').click(function () {
             $('.module-access-toggle:not(:disabled)').prop('checked', true);
         });
+        $('#selectAllMfis').click(function () { $('.mfi-access-toggle').prop('checked', true); });
+        $('#clearMfis').click(function () { $('.mfi-access-toggle').prop('checked', false); });
 
         $('#saveAccess').click(function () {
 
@@ -299,6 +305,8 @@
                 can_add_rewards: $('#can_add_rewards').is(':checked') ? 'on' : 'off',
                 can_delete_rewards: $('#can_delete_rewards').is(':checked') ? 'on' : 'off',
                 module_access: moduleAccess,
+                mfi_selection_submitted: $('.mfi-access-toggle').length ? 1 : 0,
+                assigned_mfis: $('.mfi-access-toggle:checked').map(function () { return this.value; }).get(),
 
             }, function (res) {
 

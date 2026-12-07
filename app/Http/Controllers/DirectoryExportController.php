@@ -19,7 +19,7 @@ class DirectoryExportController extends Controller
         $type = $request->input('dealer_type') === 'Regular' ? 'Regular' : 'Project';
         $search = $this->searchTerm($request);
         $orders = DB::table('order_details')->select('dealer_id', DB::raw('COALESCE(SUM(qty), 0) as stock_qty'))->groupBy('dealer_id');
-        $sales = DB::table('transaction_details')->select('dealer_id', DB::raw('COALESCE(SUM(qty), 0) as sold_qty'))->groupBy('dealer_id');
+        $sales = \App\TransactionDetail::query()->select('dealer_id', DB::raw('COALESCE(SUM(qty), 0) as sold_qty'))->groupBy('dealer_id');
         $query = Dealer::query()
             ->leftJoinSub($orders, 'dealer_order_totals', function ($join) { $join->on('dealer_order_totals.dealer_id', '=', 'dealers.user_id'); })
             ->leftJoinSub($sales, 'dealer_sales_totals', function ($join) { $join->on('dealer_sales_totals.dealer_id', '=', 'dealers.user_id'); })
@@ -74,7 +74,7 @@ class DirectoryExportController extends Controller
 
         $search = $this->searchTerm($request);
         $orders = DB::table('order_details')->select('dealer_id', DB::raw('COALESCE(SUM(qty), 0) as stock_qty'))->groupBy('dealer_id');
-        $sales = DB::table('transaction_details')->select('dealer_id', DB::raw('COALESCE(SUM(qty), 0) as sold_qty'))->groupBy('dealer_id');
+        $sales = \App\TransactionDetail::query()->select('dealer_id', DB::raw('COALESCE(SUM(qty), 0) as sold_qty'))->groupBy('dealer_id');
         $query = MegaDealer::query()
             ->leftJoinSub($orders, 'mega_order_totals', function ($join) { $join->on('mega_order_totals.dealer_id', '=', 'mega_dealers.user_id'); })
             ->leftJoinSub($sales, 'mega_sales_totals', function ($join) { $join->on('mega_sales_totals.dealer_id', '=', 'mega_dealers.user_id'); })
@@ -115,7 +115,7 @@ class DirectoryExportController extends Controller
 
         $search = $this->searchTerm($request);
         $status = in_array($request->input('status'), ['Active', 'Inactive'], true) ? $request->input('status') : '';
-        $pointTotals = DB::table('transaction_details')
+        $pointTotals = \App\TransactionDetail::query()
             ->select('client_id', DB::raw('COALESCE(SUM(points_client), 0) as total_points'))
             ->whereNotNull('client_id')->groupBy('client_id');
         $query = Client::query()->with('serial')

@@ -8,6 +8,7 @@ use OwenIt\Auditing\Contracts\Auditable;
 class Client extends Model implements Auditable
 {
     use \OwenIt\Auditing\Auditable;
+    use \App\Scopes\HasMfiAccess;
     
     protected $fillable = [
         'user_id', 'name', 'email_address', 'number', 'address', 'status', 'serial_number', 'client_reference', 'location_region', 'location_province', 'location_city', 'location_barangay', 'postal_code', 'street_address', 'spo', 'center', 'mfi', 'area', 'latitude', 'longitude'

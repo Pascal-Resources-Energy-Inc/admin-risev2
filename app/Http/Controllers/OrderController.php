@@ -1029,7 +1029,7 @@ class OrderController extends Controller
     {
         do {
             $number = 'PO-' . now()->format('Ymd') . '-' . strtoupper(substr(uniqid(), -6));
-        } while (OrderDetail::where('transaction_id', $number)->exists());
+        } while (OrderDetail::withoutGlobalScope('assigned_mfis')->where('transaction_id', $number)->exists());
 
         return $number;
     }

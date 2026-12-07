@@ -116,6 +116,7 @@ class CenterChiefController extends Controller
             'status' => 'required|in:Active,Inactive',
             'password' => 'nullable|string|min:8|confirmed',
         ]);
+        abort_unless(\App\Support\MfiAccess::allows($data['mfi']), 403, 'You do not have access to this MFI.');
 
         $centers = Center::whereIn('id', $data['center_ids'])->get();
         if ($centers->count() !== count($data['center_ids']) || $centers->contains(function ($center) use ($data) {
@@ -142,7 +143,7 @@ class CenterChiefController extends Controller
 
     private function mfis()
     {
-        return DB::connection('dms')->table('mfis')->orderBy('name')->pluck('name');
+        return \App\Support\MfiAccess::options(DB::connection('dms')->table('mfis'))->orderBy('name')->pluck('name');
     }
 
     private function admin()
