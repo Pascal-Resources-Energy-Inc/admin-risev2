@@ -17988,9 +17988,9 @@ html[data-card="border"] .card {
   box-shadow: none;
 }
 
-.card {
+/* .card {
   margin-bottom: 24px;
-}
+} */
 
 .card-title {
   font-size: 18px;

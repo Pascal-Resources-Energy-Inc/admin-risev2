@@ -39,4 +39,9 @@ class Client extends Model implements Auditable
         return $this->belongsTo(Stove::class, 'serial_number', 'id');
     }
 
+    public function contractAttachments()
+    {
+        return $this->hasMany(ClientContractAttachment::class, 'client_id')->latest();
+    }
+
 }
