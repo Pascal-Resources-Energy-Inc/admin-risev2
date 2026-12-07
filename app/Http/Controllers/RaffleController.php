@@ -35,7 +35,11 @@ class RaffleController extends Controller
             ->orderBy('entered_at', 'desc')
             ->get();
 
-        $users = User::with(['dealer', 'client'])->orderBy('name')->get();
+        $usersQuery = User::with(['dealer', 'client'])->orderBy('name');
+        if (($assignments = \App\Support\MfiAccess::assignments()) !== null) {
+            \App\Support\MfiAccess::constrainUser($usersQuery, 'users.id', $assignments);
+        }
+        $users = $usersQuery->get();
 
         return view('raffles.index', compact('raffles', 'entries', 'users'));
     }
@@ -52,6 +56,7 @@ class RaffleController extends Controller
 
     public function update(Request $request, Raffle $raffle)
     {
+        abort_if(\App\Support\MfiAccess::assignments() !== null, 403);
         if ($raffle->status === 'drawn') {
             return redirect()->route('raffles')->with('error', 'A completed raffle can no longer be edited.');
         }
@@ -63,6 +68,7 @@ class RaffleController extends Controller
 
     public function destroy(Raffle $raffle)
     {
+        abort_if(\App\Support\MfiAccess::assignments() !== null, 403);
         if ($raffle->status === 'drawn') {
             return redirect()->route('raffles')->with('error', 'A completed raffle cannot be deleted.');
         }
@@ -143,6 +149,8 @@ class RaffleController extends Controller
 
     public function draw(Raffle $raffle)
     {
+        // A draw must consider every eligible entry, not just one MFI's entries.
+        abort_if(\App\Support\MfiAccess::assignments() !== null, 403);
         DB::transaction(function () use ($raffle) {
             $lockedRaffle = Raffle::where('id', $raffle->id)->lockForUpdate()->firstOrFail();
 
@@ -205,8 +213,13 @@ class RaffleController extends Controller
 
     private function participantData(Request $request)
     {
+        $assignments = \App\Support\MfiAccess::assignments();
         if ($request->filled('user_id')) {
-            $user = User::with(['dealer', 'client'])->findOrFail($request->user_id);
+            $query = User::with(['dealer', 'client']);
+            if ($assignments !== null) {
+                \App\Support\MfiAccess::constrainUser($query, 'users.id', $assignments);
+            }
+            $user = $query->findOrFail($request->user_id);
             $profile = $user->dealer ?: $user->client;
 
             return [
@@ -217,6 +230,8 @@ class RaffleController extends Controller
                 'participant_key' => 'user:' . $user->id,
             ];
         }
+
+        abort_if($assignments !== null, 403, 'Select a participant from your assigned MFIs.');
 
         $email = strtolower(trim((string) $request->email));
         $phone = preg_replace('/\D+/', '', (string) $request->phone);
@@ -243,7 +258,7 @@ class RaffleController extends Controller
     {
         do {
             $ticket = 'RFL-' . str_pad($raffleId, 4, '0', STR_PAD_LEFT) . '-' . strtoupper(substr(bin2hex(random_bytes(5)), 0, 8));
-        } while (RaffleEntry::where('ticket_number', $ticket)->exists());
+        } while (RaffleEntry::withoutGlobalScope('assigned_mfis')->where('ticket_number', $ticket)->exists());
 
         return $ticket;
     }

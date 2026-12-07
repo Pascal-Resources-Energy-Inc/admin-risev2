@@ -34,7 +34,7 @@ class MegaDealerController extends Controller
             'centers' => Center::orderBy('name')->get(),
             'areas' => DmsArea::with('areaAd.distributor')->whereNotNull('name')->orderBy('name')->get(),
             'mfis' => Schema::connection('dms')->hasTable('mfis')
-                ? DB::connection('dms')->table('mfis')->orderBy('name')->pluck('name')
+                ? \App\Support\MfiAccess::options(DB::connection('dms')->table('mfis'))->orderBy('name')->pluck('name')
                 : collect(),
             'isMegaDealer' => true,
         ]);
@@ -47,7 +47,7 @@ class MegaDealerController extends Controller
             ->leftJoinSub(DB::table('order_details')->select('dealer_id', DB::raw('SUM(qty) as stock_qty'))->groupBy('dealer_id'), 'mega_stock', function ($join) {
                 $join->on('mega_stock.dealer_id', '=', 'mega_dealers.user_id');
             })
-            ->leftJoinSub(DB::table('transaction_details')->select('dealer_id', DB::raw('SUM(qty) as sold_qty'))->groupBy('dealer_id'), 'mega_sales', function ($join) {
+            ->leftJoinSub(\App\TransactionDetail::query()->select('dealer_id', DB::raw('SUM(qty) as sold_qty'))->groupBy('dealer_id'), 'mega_sales', function ($join) {
                 $join->on('mega_sales.dealer_id', '=', 'mega_dealers.user_id');
             })
             ->select('mega_dealers.*', 'mega_stock.stock_qty', 'mega_sales.sold_qty');
@@ -94,6 +94,7 @@ class MegaDealerController extends Controller
     public function store(Request $request)
     {
         $request->validate($this->rules($request));
+        abort_unless(\App\Support\MfiAccess::allows($request->mfi), 403, 'You do not have access to this MFI.');
         $name = $this->fullName($request);
         if (MegaDealer::whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)])->exists()) {
             return back()->withErrors(['dealer_duplicate' => 'A Mega Dealer with this name already exists.'])->withInput();
@@ -132,7 +133,7 @@ class MegaDealerController extends Controller
             'transactions' => TransactionDetail::where('dealer_id', $megaDealer->user_id)->orderByDesc('id')->get(),
             'centers' => Center::orderBy('name')->get(),
             'areas' => DmsArea::with('areaAd.distributor')->whereNotNull('name')->orderBy('name')->get(),
-            'mfis' => Schema::connection('dms')->hasTable('mfis') ? DB::connection('dms')->table('mfis')->orderBy('name')->pluck('name') : collect(),
+            'mfis' => Schema::connection('dms')->hasTable('mfis') ? \App\Support\MfiAccess::options(DB::connection('dms')->table('mfis'))->orderBy('name')->pluck('name') : collect(),
             'isMegaDealer' => true,
         ]);
     }
@@ -209,6 +210,7 @@ class MegaDealerController extends Controller
     {
         $megaDealer = MegaDealer::findOrFail($id);
         $request->validate($this->rules($request, $megaDealer));
+        abort_unless(\App\Support\MfiAccess::allows($request->mfi), 403, 'You do not have access to this MFI.');
         $name = $this->fullName($request);
         if (MegaDealer::where('id', '!=', $id)->whereRaw('LOWER(TRIM(name)) = ?', [mb_strtolower($name)])->exists()) {
             return back()->withErrors(['name' => 'A Mega Dealer with this name already exists.'])->withInput();
@@ -329,7 +331,7 @@ class MegaDealerController extends Controller
 
     private function nextPartnerCode()
     {
-        $lastCode = MegaDealer::withTrashed()->where('partner_code', 'like', 'PRMD%')->orderByRaw('CAST(SUBSTRING(partner_code, 5) AS UNSIGNED) DESC')->lockForUpdate()->value('partner_code');
+        $lastCode = MegaDealer::withoutGlobalScope('assigned_mfis')->withTrashed()->where('partner_code', 'like', 'PRMD%')->orderByRaw('CAST(SUBSTRING(partner_code, 5) AS UNSIGNED) DESC')->lockForUpdate()->value('partner_code');
         $sequence = $lastCode && preg_match('/^PRMD(\d+)$/', $lastCode, $matches) ? (int) $matches[1] : 0;
         return 'PRMD' . str_pad($sequence + 1, 5, '0', STR_PAD_LEFT);
     }

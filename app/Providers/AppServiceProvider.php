@@ -36,9 +36,9 @@ class AppServiceProvider extends ServiceProvider
             $customerAlertCount = 0;
 
             if ($user && strcasecmp(trim((string) $user->role), 'Admin') === 0) {
-                $headerData = Cache::remember('admin-header-alerts-v1', now()->addSeconds(45), function () {
+                $headerData = Cache::remember('admin-header-alerts-v2-' . $user->id . '-' . md5(json_encode($user->assigned_mfis)), now()->addSeconds(45), function () {
                     $inactiveSince = Carbon::now()->subDays(7)->toDateString();
-                    $latestPurchases = DB::table('transaction_details')
+                    $latestPurchases = \App\TransactionDetail::query()
                         ->select('client_id', DB::raw('MAX(date) as last_transaction_date'))
                         ->whereNotNull('client_id')
                         ->groupBy('client_id');

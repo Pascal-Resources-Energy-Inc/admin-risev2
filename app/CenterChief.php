@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class CenterChief extends Model
 {
+    use \App\Scopes\HasMfiAccess;
     protected $fillable = [
         'user_id', 'name', 'email', 'number', 'mfi', 'status',
           'street_address', 'location_barangay', 'location_city', 'location_province', 'location_region', 'area',

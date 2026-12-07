@@ -10,6 +10,7 @@ class MegaDealer extends Model implements Auditable
 {
     use \OwenIt\Auditing\Auditable;
     use SoftDeletes;
+    use \App\Scopes\HasMfiAccess;
 
     protected $connection = 'mysql';
 

@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class DealerStockRequest extends Model
 {
+    use \App\Scopes\HasDealerMfiAccess;
     protected $fillable = ['dealer_id', 'product_id', 'quantity', 'status', 'remarks', 'reviewed_by', 'reviewed_at', 'approved_order_id'];
     protected $dates = ['reviewed_at'];
 

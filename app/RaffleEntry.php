@@ -8,6 +8,7 @@ use OwenIt\Auditing\Contracts\Auditable;
 class RaffleEntry extends Model implements Auditable
 {
     use \OwenIt\Auditing\Auditable;
+    use \App\Scopes\HasUserMfiAccess;
 
     protected $fillable = [
         'raffle_id',

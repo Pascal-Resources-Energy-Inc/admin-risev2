@@ -185,13 +185,13 @@
                                 <i class="bi bi-ticket-perforated"></i> Add Entry
                             </button>
                         @endif
-                        @if($raffle->status !== 'drawn' && $raffle->entries->count() > 0)
+                        @if(\App\Support\MfiAccess::assignments() === null && $raffle->status !== 'drawn' && $raffle->entries->count() > 0)
                             <form method="POST" action="{{ route('raffles.draw', $raffle->id) }}" onsubmit="return confirm('Draw a winner now? This action cannot be undone.');">
                                 @csrf
                                 <button class="btn btn-warning btn-sm" type="submit"><i class="bi bi-shuffle"></i> Draw Winner</button>
                             </form>
                         @endif
-                        @if($raffle->status !== 'drawn')
+                        @if(\App\Support\MfiAccess::assignments() === null && $raffle->status !== 'drawn')
                             <button
                                 class="btn btn-outline-primary btn-sm js-edit-raffle"
                                 type="button"
@@ -362,8 +362,8 @@
             <div class="modal-body">
                 <div class="raffle-form-card">
                     <h6>Choose a registered participant</h6>
-                    <select id="entryUserId" name="user_id" class="form-select">
-                        <option value="">Manual / guest participant</option>
+                    <select id="entryUserId" name="user_id" class="form-select" {{ \App\Support\MfiAccess::assignments() !== null ? 'required' : '' }}>
+                        <option value="">{{ \App\Support\MfiAccess::assignments() !== null ? 'Select a participant' : 'Manual / guest participant' }}</option>
                         @foreach($users as $user)
                             <option value="{{ $user->id }}">{{ $user->name }} &mdash; {{ $user->email }}</option>
                         @endforeach
@@ -371,8 +371,11 @@
                     <small class="text-muted">Selecting a user automatically uses their saved name and contact information.</small>
                 </div>
                 <div id="manualParticipantFields" class="raffle-form-card">
+                    @if(\App\Support\MfiAccess::assignments() === null)
                     <h6>Manual participant information</h6>
+                    @endif
                     <div class="row g-3">
+                        @if(\App\Support\MfiAccess::assignments() === null)
                         <div class="col-md-6">
                             <label class="form-label">Full name *</label>
                             <input id="participantName" name="participant_name" class="form-control" maxlength="255">
@@ -385,6 +388,7 @@
                             <label class="form-label">Phone</label>
                             <input name="phone" class="form-control" maxlength="40">
                         </div>
+                        @endif
                         <div class="col-md-3">
                             <label class="form-label">Number of tickets *</label>
                             <input id="entryQuantity" name="quantity" type="number" class="form-control" min="1" value="1" required>
@@ -447,7 +451,7 @@
         fields.querySelectorAll('input:not([name="quantity"])').forEach(function (input) {
             input.disabled = hasUser;
         });
-        nameInput.required = !hasUser;
+        if (nameInput) nameInput.required = !hasUser;
     }
 
     document.addEventListener('DOMContentLoaded', function () {

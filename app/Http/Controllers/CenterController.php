@@ -20,7 +20,7 @@ class CenterController extends Controller
         $this->admin();
 
         return view('centers.index', [
-            'mfis' => DB::connection('dms')->table('mfis')->orderBy('name')->pluck('name'),
+            'mfis' => \App\Support\MfiAccess::options(DB::connection('dms')->table('mfis'))->orderBy('name')->pluck('name'),
             'centerCount' => Center::count(),
             'mfiCount' => Center::whereNotNull('mfi')->distinct()->count('mfi'),
             'assignedChiefCount' => Center::has('centerChiefs')->count(),
@@ -100,12 +100,13 @@ class CenterController extends Controller
     {
         $this->admin();
         $oldName = $center->name;
+        $oldMfi = $center->mfi;
         $data = $this->validatedData($request, $center);
         $center->update($data);
 
         if ($oldName !== $center->name) {
-            DB::table('dealers')->where('center', $oldName)->update(['center' => $center->name]);
-            DB::table('clients')->where('center', $oldName)->update(['center' => $center->name]);
+            \App\Dealer::where('center', $oldName)->where('mfi', $oldMfi)->update(['center' => $center->name]);
+            \App\Client::where('center', $oldName)->where('mfi', $oldMfi)->update(['center' => $center->name]);
         }
 
         $center->centerChiefs()->update(['mfi' => $center->mfi]);
@@ -127,7 +128,7 @@ class CenterController extends Controller
 
     private function validatedData(Request $request, Center $center = null)
     {
-        return $request->validate([
+        $data = $request->validate([
             'name' => [
                 'required',
                 'string',
@@ -136,6 +137,8 @@ class CenterController extends Controller
             ],
             'mfi' => 'required|string|max:100|exists:dms.mfis,name',
         ]);
+        abort_unless(\App\Support\MfiAccess::allows($data['mfi']), 403, 'You do not have access to this MFI.');
+        return $data;
     }
 
     private function admin()

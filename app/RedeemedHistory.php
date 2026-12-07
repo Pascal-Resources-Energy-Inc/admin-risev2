@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Model;
 
 class RedeemedHistory extends Model
 {
+    use \App\Scopes\HasUserMfiAccess;
     protected $table = 'redeemed_histories';
     
     protected $fillable = [

@@ -8,6 +8,7 @@ use OwenIt\Auditing\Contracts\Auditable;
 class Dealer extends Model implements Auditable
 {
     use \OwenIt\Auditing\Auditable;
+    use \App\Scopes\HasMfiAccess;
     
     protected $fillable = [
         'user_id', 'name', 'email_address', 'number', 'facebook', 

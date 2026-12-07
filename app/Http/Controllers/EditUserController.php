@@ -86,6 +86,7 @@ class EditUserController extends Controller
 
     public function store(Request $request)
     {
+        abort_if(\App\Support\MfiAccess::assignments() !== null, 403);
         try {
             $request->validate([
                 'full_name' => 'required|string|max:255',
@@ -114,6 +115,7 @@ class EditUserController extends Controller
 
     public function update(Request $request, $id)
     {
+        abort_if(\App\Support\MfiAccess::assignments() !== null, 403);
         try {
             $request->validate([
                 'full_name'     => 'required|string|max:255',
@@ -181,6 +183,7 @@ class EditUserController extends Controller
 
     public function updatePrivilege(Request $request, $id)
     {
+        abort_if(\App\Support\MfiAccess::assignments() !== null, 403);
         try {
             abort_unless(auth()->user() && auth()->user()->role === 'Admin', 403);
             $user = User::findOrFail($id);

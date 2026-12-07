@@ -311,6 +311,10 @@ class TransactionController extends Controller
     
     public function storeAdmin(Request $request)
     {
+        if (\App\Support\MfiAccess::assignments() !== null) {
+            Dealer::where('user_id', $request->dealer)->firstOrFail();
+            Client::findOrFail($request->customer_id);
+        }
         // dd($request->all());
         $item = Item::findOrfail($request->item_id);
 

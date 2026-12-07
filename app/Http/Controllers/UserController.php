@@ -20,29 +20,33 @@ class UserController extends Controller
     {
         $stoves = Stove::whereNull('client_id')->get(['id', 'serial_number']);
         $areas = Area::get();
-        $users = User::with([
+        $mfis = Schema::connection('dms')->hasTable('mfis')
+            ? DB::connection('dms')->table('mfis')->whereNotNull('name')->orderBy('name')->distinct()->pluck('name')
+            : collect();
+        $users = $this->visibleUsers(User::with([
                 'dealer:id,user_id,address,status',
                 'client:id,user_id,address,status',
                 'ad'
-            ])
+            ]))
             ->select('id', 'name', 'email', 'role', 'address', 'can_add', 'can_edit')
             ->latest()
             ->paginate(20); // ✅ IMPORTANT
 
         $userStats = [
-            'total' => User::count(),
-            'admins' => User::where('role', 'Admin')->count(),
-            'dealers' => User::whereIn('role', ['Dealer', 'Mega Dealer'])->count(),
-            'customers' => User::where('role', 'Client')->count(),
+            'total' => $this->visibleUsers(User::query())->count(),
+            'admins' => $this->visibleUsers(User::where('role', 'Admin'))->count(),
+            'dealers' => $this->visibleUsers(User::whereIn('role', ['Dealer', 'Mega Dealer']))->count(),
+            'customers' => $this->visibleUsers(User::where('role', 'Client'))->count(),
         ];
 
-        return view('users.index', compact('stoves', 'users', 'areas', 'userStats'));
+        return view('users.index', compact('stoves', 'users', 'areas', 'userStats', 'mfis'));
     }
 
     public function store(Request $request)
     {
         $actor = auth()->user();
         abort_unless($actor && $actor->role === 'Admin' && $actor->can_add === 'on', 403);
+        abort_if(\App\Support\MfiAccess::assignments() !== null, 403, 'Only an unrestricted administrator can create admin accounts.');
 
         $data = $request->validate([
             'first_name' => 'required|string|max:255',
@@ -317,10 +321,10 @@ class UserController extends Controller
     public function show($id)
     {
         try {
-            $user = User::with([
+            $user = $this->visibleUsers(User::with([
                 'dealer:id,user_id,address,status',
                 'client:id,user_id,address,status'
-            ])->findOrFail($id);
+            ]))->findOrFail($id);
             $nameParts = preg_split('/\s+/', trim((string) $user->name), -1, PREG_SPLIT_NO_EMPTY) ?: [];
             $fallbackFirstName = count($nameParts) ? array_shift($nameParts) : '';
             $fallbackLastName = count($nameParts) ? array_pop($nameParts) : '';
@@ -344,6 +348,7 @@ class UserController extends Controller
                 'can_add_rewards' => $user->can_add_rewards,
                 'can_delete_rewards' => $user->can_delete_rewards,
                 'module_access' => $user->module_access,
+                'assigned_mfis' => $user->assigned_mfis,
                 'address' => optional($user->dealer)->address
                     ?? optional($user->client)->address
                     ?? $user->address
@@ -367,7 +372,8 @@ class UserController extends Controller
     {
         try {
             $request->validate(['id' => 'required|exists:users,id']);
-            $user = User::findOrFail($request->id);
+            $user = $this->visibleUsers(User::query())->findOrFail($request->id);
+            abort_if($user->role === 'Admin' && \App\Support\MfiAccess::assignments() !== null, 403);
             $rules = [
                 'email' => 'required|email|max:255|unique:users,email,' . $user->id,
             ];
@@ -458,9 +464,12 @@ class UserController extends Controller
     {
         $actor = auth()->user();
         abort_unless($actor && $actor->role === 'Admin' && ($actor->can_edit === 'on' || $actor->can_add === 'on'), 403);
+        abort_if(\App\Support\MfiAccess::assignments() !== null, 403, 'Only an unrestricted administrator can change admin access.');
         $request->validate([
             'id' => 'required|exists:users,id',
             'module_access' => 'nullable|array',
+            'assigned_mfis' => 'nullable|array',
+            'assigned_mfis.*' => 'required|string|max:100|distinct|exists:dms.mfis,name',
         ]);
         $user = User::findOrFail($request->id);
         abort_unless($user->role === 'Admin', 403, 'Module access can only be assigned to admin users.');
@@ -480,6 +489,9 @@ class UserController extends Controller
             }
         }
         $user->module_access = $selectedModules;
+        if ($request->input('mfi_selection_submitted') == 1) {
+            $user->assigned_mfis = $request->input('assigned_mfis', []);
+        }
 
         $user->save();
 
@@ -490,11 +502,11 @@ class UserController extends Controller
 
     public function datatable(Request $request)
     {
-        $query = User::with([
+        $query = $this->visibleUsers(User::with([
             'dealer:id,user_id,address,status',
             'client:id,user_id,address,status',
             'ad'
-        ])->select('users.*');
+        ]))->select('users.*');
 
         if ($request->role) {
             $query->where('role', $request->role);
@@ -548,10 +560,14 @@ class UserController extends Controller
             })
 
             ->addColumn('actions', function ($user) {
-                $actions = '<div class="users-actions"><button type="button" class="btn btn-edit-user" data-id="'.(int) $user->id.'"><i class="bi bi-pencil-square"></i>Edit</button>';
+                $actions = '<div class="users-actions">';
+                if ($user->role !== 'Admin' || \App\Support\MfiAccess::assignments() === null) {
+                    $actions .= '<button type="button" class="btn btn-edit-user" data-id="'.(int) $user->id.'"><i class="bi bi-pencil-square"></i>Edit</button>';
+                }
 
                 $actor = auth()->user();
                 if ($user->role === 'Admin' && $actor && $actor->role === 'Admin'
+                    && \App\Support\MfiAccess::assignments() === null
                     && ($actor->can_edit === 'on' || $actor->can_add === 'on')) {
                     $actions .= '<button type="button" class="btn btn-access-user" data-id="'.(int) $user->id.'"><i class="bi bi-shield-lock"></i>Access</button>';
                 }
@@ -593,5 +609,20 @@ class UserController extends Controller
 
             ->rawColumns(['name', 'email', 'address', 'status', 'role', 'actions'])
             ->make(true);
+    }
+
+    private function visibleUsers($query)
+    {
+        $assignments = \App\Support\MfiAccess::assignments();
+        if ($assignments === null) {
+            return $query;
+        }
+
+        return $query->where(function ($users) use ($assignments) {
+            $users->where('users.id', auth()->id());
+            $users->orWhere(function ($profiles) use ($assignments) {
+                \App\Support\MfiAccess::constrainUser($profiles, 'users.id', $assignments);
+            });
+        });
     }
 }
