@@ -2,6 +2,10 @@
 @php
   $isMegaDealer = $isMegaDealer ?? false;
   $profileLabel = $isMegaDealer ? 'Mega Dealer' : 'Dealer';
+  $hasContractAttachments = $dealer->contractAttachments->isNotEmpty();
+  $contractHasSignature = !empty($dealer->signature) || ($isMegaDealer && !empty($dealer->contract));
+  $contractIsSigned = $contractHasSignature || $hasContractAttachments;
+  $contractAttachmentRoutePrefix = $isMegaDealer ? 'mega-dealers' : 'dealers';
 @endphp
 @section('css')
 {{-- <style>
@@ -79,6 +83,25 @@
   .dealer-contract-card .card-title { margin:0; color:#203a54; font-size:14px; font-weight:850; }
   .dealer-contract-card .btn { display:inline-flex; align-items:center; gap:6px; border-radius:8px; font-size:12px; font-weight:750; }
   .dealer-contract-card .text-muted { max-width:260px; margin:0; font-size:12px; }
+  .dealer-contract-card .card-body { display:block; min-height:0; text-align:left; }
+  .business-contract-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+  .business-contract-heading h5 { margin:0; color:#203a54; font-size:14px; font-weight:850; }
+  .business-contract-heading p { margin:4px 0 0; color:#74869a; font-size:11px; }
+  .business-contract-status { flex:0 0 auto; padding:5px 8px; border-radius:20px; background:#fff4df; color:#936000; font-size:10px; font-weight:800; }
+  .business-contract-status.is-signed { background:#e9f8ef; color:#16834c; }
+  .business-contract-actions { display:flex; align-items:center; flex-wrap:wrap; gap:7px; margin-top:12px; }
+  .business-contract-actions .btn { min-height:34px; }
+  .business-contract-upload-form,.business-contract-replace-form { display:inline-flex; align-items:center; gap:5px; margin:0; }
+  .business-contract-upload-form .btn,.business-contract-replace-form .btn { font-size:11px; }
+  .business-contract-file-input { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0,0,0,0); clip-path:inset(50%); white-space:nowrap; }
+  .business-contract-help,.business-contract-selection { display:block; margin-top:7px; color:#74869a; font-size:10px; overflow-wrap:anywhere; }
+  .business-contract-files { display:grid; gap:6px; margin-top:11px; }
+  .business-contract-file { display:flex; min-width:0; align-items:center; gap:7px; padding:7px 8px; border:1px solid #e5edf3; border-radius:8px; }
+  .business-contract-file-info { min-width:0; flex:1; }
+  .business-contract-file-info strong { display:block; overflow:hidden; color:#304a62; font-size:10px; text-overflow:ellipsis; white-space:nowrap; }
+  .business-contract-file-info small { color:#8593a2; font-size:9px; }
+  .business-contract-file-actions { display:flex; align-items:center; flex:0 0 auto; gap:4px; }
+  .business-contract-file-actions form { display:inline-flex; margin:0; }
   .dealer-transactions-card .card-body { padding:0; }
   .dealer-transactions-head { display:flex; align-items:center; justify-content:space-between; gap:12px; }
   .dealer-transactions-count { display:inline-flex; padding:6px 9px; border-radius:99px; background:#e4f7fd; color:#18799b; font-size:11px; font-weight:800; white-space:nowrap; }
@@ -90,7 +113,7 @@
   .dealer-transactions-table .points-earned { color:#16834a; font-weight:800; }
   @media(max-width:1050px) { .dealer-detail-grid { grid-template-columns:minmax(250px,.75fr) minmax(0,1.5fr); gap:14px; }.dealer-detail-main,.dealer-summary-grid { gap:14px; } }
   @media(max-width:820px) { .dealer-detail-grid { grid-template-columns:minmax(0,1fr); }.dealer-profile-card .card-body { padding:18px; }.dealer-detail-main { gap:14px; } }
-  @media(max-width:560px) { .dealer-detail-page { padding-top:0; }.dealer-summary-grid { grid-template-columns:minmax(0,1fr); gap:12px; }.dealer-summary-grid > .dealer-transactions-card-wrap { grid-column:auto; }.dealer-profile-card .card-header,.dealer-transactions-card .card-header { padding:15px; }.dealer-profile-card .card-body,.dealer-summary-card .card-body { padding:15px; }.dealer-transactions-table { min-width:650px; }.dealer-transactions-count { font-size:10px; } }
+  @media(max-width:560px) { .dealer-detail-page { padding-top:0; }.dealer-summary-grid { grid-template-columns:minmax(0,1fr); gap:12px; }.dealer-summary-grid > .dealer-transactions-card-wrap { grid-column:auto; }.dealer-profile-card .card-header,.dealer-transactions-card .card-header { padding:15px; }.dealer-profile-card .card-body,.dealer-summary-card .card-body { padding:15px; }.dealer-transactions-table { min-width:650px; }.dealer-transactions-count { font-size:10px; }.business-contract-actions { align-items:stretch; }.business-contract-actions > button,.business-contract-upload-form { flex:1 1 100%; }.business-contract-upload-form .btn { width:100%; }.business-contract-file { flex-wrap:wrap; }.business-contract-file-actions { width:100%; justify-content:flex-end; } }
 </style>
 
 <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.6/dist/signature_pad.umd.min.js"></script>
@@ -172,30 +195,63 @@
         </div>
 
         <div class="dealer-summary-card dealer-contract-card">
-          @if($dealer->signature)
-            <div class="card shadow-sm stretch" >
-              <div class="card-body text-center">
-                <h6 class="card-title"><i class="mdi mdi-file-document-check-outline"></i> Signed Contract</h6>
-                @if($dealer->signature)
-                  <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#contractView">
-                    <i class="bi bi-file-text"></i> View Signed Contract
-                  </button>
+          <div class="card shadow-sm stretch">
+            <div class="card-body">
+              <div class="business-contract-heading">
+                <div>
+                  <h5><i class="bi bi-file-earmark-text me-1 text-info"></i> Contract Signing</h5>
+                  <p>{{ $contractIsSigned ? 'Contract documents have been submitted.' : 'Sign the agreement and attach supporting files.' }}</p>
+                </div>
+                <span class="business-contract-status {{ $contractIsSigned ? 'is-signed' : '' }}">{{ $contractIsSigned ? 'Signed' : 'Awaiting signature' }}</span>
+              </div>
+
+              <div class="business-contract-actions">
+                @if($contractHasSignature)
+                  <button type="button" class="btn btn-success btn-sm" data-bs-toggle="modal" data-bs-target="#contractView"><i class="bi bi-file-text me-1"></i> View signed contract</button>
+                @elseif($hasContractAttachments)
+                  <button type="button" class="btn btn-primary btn-sm" disabled aria-disabled="true" title="Signing is disabled because contract attachments are already uploaded."><i class="bi bi-pencil-square me-1"></i> Sign contract</button>
                 @else
-                  <p class="text-muted"><i class="mdi mdi-close-circle-outline"></i> No contract uploaded.</p>
+                  <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#contractModal"><i class="bi bi-pencil-square me-1"></i> Sign contract</button>
                 @endif
+
+                <form class="business-contract-upload-form" id="businessContractAttachmentForm" action="{{ route($contractAttachmentRoutePrefix . '.contract-attachments.store', $dealer->id) }}" method="POST" enctype="multipart/form-data">
+                  @csrf
+                  <input class="business-contract-file-input" type="file" id="businessContractAttachments" name="attachments[]" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" multiple required {{ $contractIsSigned ? 'disabled' : '' }}>
+                  <button type="button" class="btn btn-outline-primary btn-sm" id="businessContractUploadButton" @if($contractIsSigned) disabled aria-disabled="true" title="Uploads are disabled because this contract is signed." @endif><i class="bi bi-paperclip me-1"></i><span>Upload attachments</span></button>
+                  <button type="button" class="btn btn-link btn-sm d-none" id="businessContractChangeFiles" {{ $contractIsSigned ? 'disabled' : '' }}>Change</button>
+                </form>
               </div>
+
+              <small class="business-contract-help">{{ $contractIsSigned ? 'Uploads are disabled because this contract is marked signed.' : 'PDF, JPG, PNG, DOC, or DOCX. Up to 10 MB each.' }}</small>
+              <small id="businessContractFileSelection" class="business-contract-selection" aria-live="polite"></small>
+              @if($errors->has('attachments') || $errors->has('attachments.*') || $errors->has('attachment'))
+                <div class="alert alert-danger py-2 px-3 small mt-2" role="alert">{{ $errors->first('attachments') ?: ($errors->first('attachments.*') ?: $errors->first('attachment')) }}</div>
+              @endif
+
+              @if($hasContractAttachments)
+                <div class="business-contract-files" aria-label="Uploaded contract attachments">
+                  @foreach($dealer->contractAttachments as $contractAttachment)
+                    <div class="business-contract-file">
+                      <i class="bi bi-paperclip text-info" aria-hidden="true"></i>
+                      <span class="business-contract-file-info">
+                        <strong title="{{ $contractAttachment->original_name }}">{{ $contractAttachment->original_name }}</strong>
+                        <small>{{ number_format($contractAttachment->file_size / 1024, 0) }} KB | {{ $contractAttachment->created_at->format('M j, Y') }}</small>
+                      </span>
+                      <span class="business-contract-file-actions">
+                        <form class="business-contract-replace-form" action="{{ route($contractAttachmentRoutePrefix . '.contract-attachments.replace', [$dealer->id, $contractAttachment->id]) }}" method="POST" enctype="multipart/form-data">
+                          @csrf
+                          <input class="business-contract-file-input business-contract-replace-input" type="file" id="replaceBusinessContractAttachment{{ $contractAttachment->id }}" name="attachment" accept=".pdf,.jpg,.jpeg,.png,.doc,.docx" required>
+                          <button class="btn btn-outline-secondary btn-sm business-contract-replace-button" type="button" data-input="replaceBusinessContractAttachment{{ $contractAttachment->id }}" title="Change attachment" aria-label="Change attachment {{ $contractAttachment->original_name }}">Change</button>
+                        </form>
+                        <a class="btn btn-outline-info btn-sm" href="{{ route($contractAttachmentRoutePrefix . '.contract-attachments.view', [$dealer->id, $contractAttachment->id]) }}" target="_blank" rel="noopener" aria-label="View {{ $contractAttachment->original_name }}" title="View"><i class="bi bi-eye"></i></a>
+                        <a class="btn btn-outline-primary btn-sm" href="{{ route($contractAttachmentRoutePrefix . '.contract-attachments.download', [$dealer->id, $contractAttachment->id]) }}" aria-label="Download {{ $contractAttachment->original_name }}" title="Download"><i class="bi bi-download"></i></a>
+                      </span>
+                    </div>
+                  @endforeach
+                </div>
+              @endif
             </div>
-          @else
-            <div class="card shadow-sm">
-              <div class="card-body text-center">
-                <h5 class="card-title"><i class="bi bi-file-earmark-text"></i> Contract Signing</h5>
-                <p class="card-text">Review and sign the contract.</p>
-                <button class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#contractModal">
-                  <i class="bi bi-pencil-square"></i> Sign Contract
-                </button>
-              </div>
-            </div>
-          @endif
+          </div>
         </div>
 
         <div class="dealer-transactions-card-wrap">
@@ -249,6 +305,39 @@
 
 @section('javascript')
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+<script>
+  (function () {
+    document.querySelectorAll('.business-contract-replace-button').forEach(function (button) {
+      var input = document.getElementById(button.getAttribute('data-input'));
+      var form = button.closest('form');
+      if (!input || !form) return;
+      button.addEventListener('click', function () { input.click(); });
+      input.addEventListener('change', function () {
+        if (input.files && input.files.length) form.submit();
+      });
+    });
+
+    var input = document.getElementById('businessContractAttachments');
+    var output = document.getElementById('businessContractFileSelection');
+    var form = document.getElementById('businessContractAttachmentForm');
+    var uploadButton = document.getElementById('businessContractUploadButton');
+    var changeButton = document.getElementById('businessContractChangeFiles');
+    if (!input || !output || !form || !uploadButton || !changeButton) return;
+
+    uploadButton.addEventListener('click', function () {
+      if (input.files && input.files.length) form.submit();
+      else input.click();
+    });
+    changeButton.addEventListener('click', function () { input.click(); });
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      if (!files.length) return;
+      output.textContent = files.length + ' selected: ' + files.map(function (file) { return file.name; }).join(', ');
+      uploadButton.innerHTML = '<i class="bi bi-upload me-1"></i><span>Upload ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '</span>';
+      changeButton.classList.remove('d-none');
+    });
+  })();
+</script>
 <script>
   const canvas = document.getElementById('signatureCanvas');
   const ctx = canvas.getContext('2d');

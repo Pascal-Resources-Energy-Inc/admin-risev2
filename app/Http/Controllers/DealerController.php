@@ -11,6 +11,7 @@ use App\DmsArea;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 class DealerController extends Controller
 {
@@ -331,7 +332,7 @@ class DealerController extends Controller
 
     public function view(Request $request,$id)
     {
-        $dealer = Dealer::with('user')->findOrfail($id);
+        $dealer = Dealer::with(['user', 'contractAttachments'])->findOrfail($id);
         $transactions = TransactionDetail::where('dealer_id',$dealer->user_id)->orderBy('id','desc')->get();
         $centers = Center::get();
         $areas = $this->dealerAreaOptions();
@@ -469,11 +470,17 @@ class DealerController extends Controller
             ? (strtolower((string) $request->dealer_type) === 'regular' ? 'Regular' : 'Project')
             : $existingDealerType;
 
+        $emailRule = Rule::unique('users', 'email');
+        if ($dealer->user_id) {
+            $emailRule->ignore($dealer->user_id);
+        }
+
         $request->validate([
             'dealer_type' => $isAdmin ? 'required|in:Project,Regular' : 'nullable',
             'spo' => $dealerType === 'Project' ? 'required|string|max:255' : 'nullable',
             'center' => $dealerType === 'Project' ? 'required|string|max:255' : 'nullable',
             'mfi' => 'required|string|max:100|exists:dms.mfis,name',
+            'email_address' => ['nullable', 'email', 'max:255', $emailRule],
             'status' => 'required|in:Active,Inactive',
         ]);
         abort_unless(\App\Support\MfiAccess::allows($request->mfi), 403, 'You do not have access to this MFI.');
@@ -484,51 +491,57 @@ class DealerController extends Controller
             $request->last_name,
         ])->filter()->implode(' '));
 
-        if ($dealer->user_id) {
-            $userUpdate = [
-                'name' => $fullName ?: $request->name,
-                'status' => $request->status,
-            ];
-
-            foreach (['first_name', 'middle_name', 'last_name'] as $column) {
-                if (Schema::hasColumn('users', $column)) {
-                    $userUpdate[$column] = $request->{$column};
-                }
+        DB::transaction(function () use ($request, $dealer, $isAdmin, $existingDealerType, $dealerType, $fullName) {
+            $dealer->name = $fullName ?: $request->name;
+            $dealer->number = $request->number;
+            $dealer->address = $request->address;
+            $dealer->street_address = $request->street_address;
+            $dealer->store_name = $request->store_name;
+            $dealer->store_type = $request->store_type;
+            $dealer->status = $request->status;
+            if ($isAdmin && strcasecmp($existingDealerType, $dealerType) !== 0) {
+                $dealer->dealer_reference = $this->nextDealerReference($dealerType);
             }
+            if (Schema::hasColumn('dealers', 'dealer_type')) {
+                $dealer->dealer_type = $dealerType;
+            }
+            $dealer->spo = $dealerType === 'Project' ? $request->spo : null;
+            $dealer->facebook = $request->facebook;
+            if ($request->filled('email_address')) {
+                $dealer->email_address = $request->email_address;
+            }
+            $dealer->location_region = $request->location_region;
+            $dealer->location_province = $request->location_province;
+            $dealer->location_city = $request->location_city;
+            $dealer->location_barangay = $request->location_barangay;
+            $dealer->postal_code = $request->postal_code;
+            $dealer->center = $dealerType === 'Project' ? $request->center : null;
+            $dealer->area = $request->area;
+            if (Schema::hasColumn('dealers', 'mfi')) {
+                $dealer->mfi = $request->mfi;
+            }
+            $dealer->latitude = $request->latitude;
+            $dealer->longitude = $request->longitude;
+            $dealer->save();
 
-            User::where('id', $dealer->user_id)->update($userUpdate);
-        }
-
-        $dealer->name = $fullName ?: $request->name;
-        $dealer->number = $request->number;
-        $dealer->address = $request->address;
-        $dealer->street_address = $request->street_address;
-        $dealer->store_name = $request->store_name;
-        $dealer->store_type = $request->store_type;
-        $dealer->status = $request->status;
-        if ($isAdmin && strcasecmp($existingDealerType, $dealerType) !== 0) {
-            $dealer->dealer_reference = $this->nextDealerReference($dealerType);
-        }
-        if (Schema::hasColumn('dealers', 'dealer_type')) {
-            $dealer->dealer_type = $dealerType;
-        }
-        $dealer->spo = $dealerType === 'Project' ? $request->spo : null;
-        $dealer->facebook = $request->facebook;
-        $dealer->email_address = $request->email_address;
-        $dealer->location_region = $request->location_region;
-        $dealer->location_province = $request->location_province;
-        $dealer->location_city = $request->location_city;
-        $dealer->location_barangay = $request->location_barangay;
-        $dealer->postal_code = $request->postal_code;
-        $dealer->center = $dealerType === 'Project' ? $request->center : null;
-        $dealer->area = $request->area;
-        if (Schema::hasColumn('dealers', 'mfi')) {
-            $dealer->mfi = $request->mfi;
-        }
-        $dealer->latitude = $request->latitude;
-        $dealer->longitude = $request->longitude;
-
-        $dealer->save();
+            if ($dealer->user_id) {
+                $userUpdate = [
+                    'name' => $dealer->name,
+                ];
+                if ($request->filled('email_address')) {
+                    $userUpdate['email'] = $request->email_address;
+                }
+                if (Schema::hasColumn('users', 'status')) {
+                    $userUpdate['status'] = $dealer->status;
+                }
+                foreach (['first_name', 'middle_name', 'last_name'] as $column) {
+                    if (Schema::hasColumn('users', $column)) {
+                        $userUpdate[$column] = $request->{$column};
+                    }
+                }
+                User::where('id', $dealer->user_id)->update($userUpdate);
+            }
+        });
 
         Alert::success('Success', 'Dealer updated successfully!');
         return redirect()->back();

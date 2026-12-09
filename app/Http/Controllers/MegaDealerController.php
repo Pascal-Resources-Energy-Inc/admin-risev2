@@ -127,7 +127,7 @@ class MegaDealerController extends Controller
 
     public function show($id)
     {
-        $megaDealer = MegaDealer::with('user')->findOrFail($id);
+        $megaDealer = MegaDealer::with(['user', 'contractAttachments'])->findOrFail($id);
         return view('dealer', [
             'dealer' => $megaDealer,
             'transactions' => TransactionDetail::where('dealer_id', $megaDealer->user_id)->orderByDesc('id')->get(),

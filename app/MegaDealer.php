@@ -39,4 +39,9 @@ class MegaDealer extends Model implements Auditable
     {
         return $this->hasMany(TransactionDetail::class, 'dealer_id', 'user_id');
     }
+
+    public function contractAttachments()
+    {
+        return $this->hasMany(MdContract::class, 'mega_dealer_id')->latest();
+    }
 }
