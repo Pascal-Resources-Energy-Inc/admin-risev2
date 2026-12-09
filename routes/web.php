@@ -134,6 +134,10 @@ Route::post('/mega-dealers/check-duplicate', 'MegaDealerController@checkDuplicat
 Route::post('/mega-dealers/{id}/avatar', 'MegaDealerController@changeAvatar')->where('id', '[0-9]+')->name('mega-dealers.avatar');
 Route::post('/mega-dealers/{id}/valid-id', 'MegaDealerController@uploadValidId')->where('id', '[0-9]+')->name('mega-dealers.valid-id');
 Route::post('/mega-dealers/{id}/contract', 'MegaDealerController@contractSign')->where('id', '[0-9]+')->name('mega-dealers.contract');
+Route::post('/mega-dealers/{id}/contract-attachments', 'BusinessContractAttachmentController@storeMegaDealer')->where('id', '[0-9]+')->name('mega-dealers.contract-attachments.store');
+Route::post('/mega-dealers/{id}/contract-attachments/{attachmentId}/replace', 'BusinessContractAttachmentController@replaceMegaDealer')->where(['id' => '[0-9]+', 'attachmentId' => '[0-9]+'])->name('mega-dealers.contract-attachments.replace');
+Route::get('/mega-dealers/{id}/contract-attachments/{attachmentId}', 'BusinessContractAttachmentController@downloadMegaDealer')->where(['id' => '[0-9]+', 'attachmentId' => '[0-9]+'])->name('mega-dealers.contract-attachments.download');
+Route::get('/mega-dealers/{id}/contract-attachments/{attachmentId}/view', 'BusinessContractAttachmentController@viewMegaDealer')->where(['id' => '[0-9]+', 'attachmentId' => '[0-9]+'])->name('mega-dealers.contract-attachments.view');
 Route::get('/mega-dealers/{id}/signature', 'MegaDealerController@sign')->where('id', '[0-9]+')->name('mega-dealers.signature');
 Route::get('/mega-dealers/{id}', 'MegaDealerController@show')->where('id', '[0-9]+')->name('mega-dealers.show');
 Route::put('/mega-dealers/{id}', 'MegaDealerController@update')->where('id', '[0-9]+')->name('mega-dealers.update');
@@ -145,6 +149,10 @@ Route::post('/change-avatar-dealer/{id}', 'DealerController@changeAvatar')->name
 Route::get('valid-id-dealer/{id}', 'DealerController@showValidId')->where('id', '[0-9]+')->name('dealer.valid-id.show');
 Route::post('valid-id-dealer/{id}', 'DealerController@uploadValidId')->where('id', '[0-9]+')->name('dealer.valid-id.store');
 Route::post('/submit-contract-dealer/{id}','DealerController@contractSign')->name('sign');
+Route::post('/dealers/{id}/contract-attachments', 'BusinessContractAttachmentController@storeDealer')->where('id', '[0-9]+')->name('dealers.contract-attachments.store');
+Route::post('/dealers/{id}/contract-attachments/{attachmentId}/replace', 'BusinessContractAttachmentController@replaceDealer')->where(['id' => '[0-9]+', 'attachmentId' => '[0-9]+'])->name('dealers.contract-attachments.replace');
+Route::get('/dealers/{id}/contract-attachments/{attachmentId}', 'BusinessContractAttachmentController@downloadDealer')->where(['id' => '[0-9]+', 'attachmentId' => '[0-9]+'])->name('dealers.contract-attachments.download');
+Route::get('/dealers/{id}/contract-attachments/{attachmentId}/view', 'BusinessContractAttachmentController@viewDealer')->where(['id' => '[0-9]+', 'attachmentId' => '[0-9]+'])->name('dealers.contract-attachments.view');
 Route::get('/dashboard-dealer','DealerController@show')->name('Dealer');
 Route::post('/dealer/update/{id}', 'DealerController@update')->name('dealer.update');
 Route::get('/get-zipcode1', [DealerController::class, 'getZipCode1']);

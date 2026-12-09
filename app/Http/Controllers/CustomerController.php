@@ -15,6 +15,7 @@ use GuzzleHttp\Client as GuzzleClient;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 
 class CustomerController extends Controller
 {
@@ -258,13 +259,19 @@ class CustomerController extends Controller
 
     public function update(Request $request, $id)
     {
+        $customer = Client::findOrFail($id);
+        $emailRule = Rule::unique('users', 'email');
+        if ($customer->user_id) {
+            $emailRule->ignore($customer->user_id);
+        }
+
         $request->validate([
             'area' => 'required|string|max:255',
             'mfi' => 'required|string|max:100|exists:dms.mfis,name',
+            'email_address' => ['nullable', 'email', 'max:255', $emailRule],
+            'status' => 'required|in:Active,Inactive',
         ]);
         abort_unless(\App\Support\MfiAccess::allows($request->mfi), 403, 'You do not have access to this MFI.');
-
-        $customer = Client::findOrFail($id);
 
         $fullName = trim(collect([
             $request->first_name,
@@ -273,52 +280,62 @@ class CustomerController extends Controller
         ])->filter()->implode(' '));
         $fullName = $fullName ?: trim((string) $request->name);
 
-        if ($customer->user_id) {
-            User::where('id', $customer->user_id)->update([
-                'name' => $fullName ?: $customer->name,
-                'email' => $request->email_address,
-            ]);
-        }
-
-        $newSerialId = $request->serial_number;
-        if ($newSerialId && (int) $newSerialId !== (int) $customer->serial_number) {
-            if ($customer->serial_number) {
-                $oldSerial = Stove::find($customer->serial_number);
-                if ($oldSerial && (int) $oldSerial->client_id === (int) $customer->id) {
-                    $oldSerial->client_id = null;
-                    $oldSerial->save();
+        DB::transaction(function () use ($request, $customer, $fullName) {
+            $newSerialId = $request->serial_number;
+            if ($newSerialId && (int) $newSerialId !== (int) $customer->serial_number) {
+                if ($customer->serial_number) {
+                    $oldSerial = Stove::find($customer->serial_number);
+                    if ($oldSerial && (int) $oldSerial->client_id === (int) $customer->id) {
+                        $oldSerial->client_id = null;
+                        $oldSerial->save();
+                    }
                 }
+
+                $newSerial = Stove::findOrFail($newSerialId);
+                $newSerial->client_id = $customer->id;
+                $newSerial->save();
+                $customer->serial_number = $newSerialId;
             }
 
-            $newSerial = Stove::findOrFail($newSerialId);
-            $newSerial->client_id = $customer->id;
-            $newSerial->save();
-            $customer->serial_number = $newSerialId;
-        }
+            $customer->name = $fullName ?: $customer->name;
+            if ($request->filled('email_address')) {
+                $customer->email_address = $request->email_address;
+            }
+            $customer->number = $request->number;
+            $customer->facebook = $request->facebook;
+            $customer->address = $request->address;
+            $customer->location_region = $request->location_region;
+            $customer->location_province = $request->location_province;
+            $customer->location_city = $request->location_city;
+            $customer->location_barangay = $request->location_barangay;
+            $customer->postal_code = $request->postal_code;
+            $customer->street_address = $request->street_address;
+            $customer->spo = $request->spo;
+            $customer->center = $request->center;
+            $customer->mfi = $request->mfi;
+            $customer->area = $request->area;
+            $customer->status = $request->status;
+            if (Schema::hasColumn('clients', 'latitude')) {
+                $customer->latitude = $request->latitude;
+            }
+            if (Schema::hasColumn('clients', 'longitude')) {
+                $customer->longitude = $request->longitude;
+            }
+            $customer->save();
 
-        $customer->name = $fullName ?: $customer->name;
-        $customer->email_address = $request->email_address;
-        $customer->number = $request->number;
-        $customer->facebook = $request->facebook;
-        $customer->address = $request->address;
-        $customer->location_region = $request->location_region;
-        $customer->location_province = $request->location_province;
-        $customer->location_city = $request->location_city;
-        $customer->location_barangay = $request->location_barangay;
-        $customer->postal_code = $request->postal_code;
-        $customer->street_address = $request->street_address;
-        $customer->spo = $request->spo;
-        $customer->center = $request->center;
-        $customer->mfi = $request->mfi;
-        $customer->area = $request->area;
-        $customer->status = $request->status;
-        if (Schema::hasColumn('clients', 'latitude')) {
-            $customer->latitude = $request->latitude;
-        }
-        if (Schema::hasColumn('clients', 'longitude')) {
-            $customer->longitude = $request->longitude;
-        }
-        $customer->save();
+            if ($customer->user_id) {
+                $userUpdate = [
+                    'name' => $customer->name,
+                ];
+                if ($request->filled('email_address')) {
+                    $userUpdate['email'] = $request->email_address;
+                }
+                if (Schema::hasColumn('users', 'status')) {
+                    $userUpdate['status'] = $customer->status;
+                }
+                User::where('id', $customer->user_id)->update($userUpdate);
+            }
+        });
 
         Alert::success('Success', 'Customer updated successfully!')->persistent('Dismiss');
         return redirect()->back();

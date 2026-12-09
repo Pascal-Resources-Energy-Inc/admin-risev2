@@ -37,6 +37,11 @@ class Dealer extends Model implements Auditable
         return $this->hasMany(TransactionDetail::class);
     }
 
+    public function contractAttachments()
+    {
+        return $this->hasMany(DealerContract::class, 'dealer_id')->latest();
+    }
+
     public function ad()
     {
         return $this->belongsTo(AreaDistributor::class, 'ad_id');
