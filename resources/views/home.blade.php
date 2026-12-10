@@ -638,7 +638,7 @@
           </div>
         </section>
       </div>
-      <div class="col-lg-4 col-xl-4 col-md-4 col-sm-12 d-flex align-items-stretch">
+      <div class="col-lg-4 col-xl-4 col-md-4 col-sm-12 d-flex align-items-stretch mb-3">
         <div class="card w-100">
           <div class="card-body">
               <div class="mb-3 justify-content-between align-items-center">
@@ -1177,7 +1177,7 @@
           </div>
         </div>
       </div>
-      <div class="col-lg-4 col-xl-4 col-md-4 col-sm-12 d-flex align-items-stretch">
+      <div class="col-lg-4 col-xl-4 col-md-4 col-sm-12 d-flex align-items-stretch mb-3">
         <div class="card dashboard-card">
           <div class="card-body">
             <div class="dashboard-panel-head">
@@ -1222,7 +1222,7 @@
           </div>
         </div>
       </div>
-      <div class="col-lg-4 col-xl-4 col-md-4 col-sm-12 d-flex align-items-stretch">
+      <div class="col-lg-4 col-xl-4 col-md-4 col-sm-12 d-flex align-items-stretch mb-3">
         <div class="card dashboard-card">
           <div class="card-body">
             <div class="dashboard-panel-head">
