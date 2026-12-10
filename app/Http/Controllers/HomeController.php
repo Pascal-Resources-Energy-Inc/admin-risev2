@@ -154,6 +154,7 @@ class HomeController extends Controller
             ->joinSub($latestDealerSales, 'latest_dealer_sales', function ($join) {
                 $join->on('latest_dealer_sales.dealer_id', '=', 'dealers.user_id');
             })
+            ->where('dealers.status', 'Active')
             ->where('latest_dealer_sales.last_transaction_date', '<', $inactiveSince)
             ->select('dealers.*', 'latest_dealer_sales.last_transaction_date')
             ->orderBy('latest_dealer_sales.last_transaction_date')
@@ -1283,6 +1284,7 @@ class HomeController extends Controller
         $dealers_inactive = Dealer::whereDoesntHave('sales', function ($q) use ($threeDaysAgo) {
             $q->where('created_at', '>=', $threeDaysAgo);
         })
+        ->where('status', 'Active')
         ->whereHas('sales')
         ->get()
         ->map(function($dealer) {
